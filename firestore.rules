@@ -1,0 +1,222 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.lastActiveDevice is string && data.lastActiveDevice.size() >= 1 && data.lastActiveDevice.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 180 &&
+             data.mediaType in ['ANIME', 'MANHWA'] &&
+             data.source in ['ANIMEFLV', 'TIOANIME', 'JKANIME', 'MANGADEX', 'LOCAL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 600)) &&
+             data.status in ['WATCHING', 'READING', 'PLAN_TO', 'COMPLETED'] &&
+             data.progress is int && data.progress >= 0 && data.progress <= 50000 &&
+             data.totalCount is int && data.totalCount >= 0 && data.totalCount <= 50000 &&
+             data.latestKnownCount is int && data.latestKnownCount >= 0 && data.latestKnownCount <= 50000 &&
+             data.playbackPositionMs is int && data.playbackPositionMs >= 0 && data.playbackPositionMs <= 86400000 &&
+             data.adultRated is bool &&
+             data.notifyNewReleases is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserPreferences(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.playbackSpeed is number && data.playbackSpeed >= 0.5 && data.playbackSpeed <= 2.0 &&
+             data.defaultSubtitleLang in ['ES', 'EN', 'OFF'] &&
+             data.subtitleFontScale is number && data.subtitleFontScale >= 0.75 && data.subtitleFontScale <= 2.0 &&
+             data.offlineModeEnabled is bool &&
+             data.biometricLockEnabled is bool &&
+             data.parentalControlEnabled is bool &&
+             (!('parentalPinHash' in data) || (data.parentalPinHash is string && data.parentalPinHash.size() <= 128)) &&
+             data.maxAllowedRating in ['ALL', 'TEEN', 'MATURE'] &&
+             data.notifyNewEpisodes is bool &&
+             data.notifyAccountActivity is bool &&
+             data.notifyOfflineStatus is bool &&
+             data.readerDirection in ['VERTICAL', 'PAGED'] &&
+             (!('appLanguage' in data) || data.appLanguage in ['EN', 'ES']) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppNotification(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.type in ['NEW_EPISODE', 'ACCOUNT_ACTIVITY', 'OFFLINE_STATUS'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             (!('mediaId' in data) || (data.mediaId is string && data.mediaId.size() <= 180)) &&
+             data.read is bool &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'lastActiveDevice', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'lastActiveDevice', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'lastActiveDevice', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Watchlist subcollection
+      match /watchlist/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'mediaId', 'mediaType', 'source', 'title',
+                           'status', 'progress', 'totalCount', 'latestKnownCount',
+                           'playbackPositionMs', 'adultRated', 'notifyNewReleases',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'mediaId', 'mediaType', 'source', 'title', 'coverUrl',
+                           'status', 'progress', 'totalCount', 'latestKnownCount',
+                           'playbackPositionMs', 'adultRated', 'notifyNewReleases',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWatchlistItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidWatchlistItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().mediaId == existing().mediaId &&
+                         incoming().mediaType == existing().mediaType &&
+                         incoming().source == existing().source &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'playbackPositionMs', 'status', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalCount', 'latestKnownCount', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['notifyNewReleases', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'coverUrl', 'status', 'progress', 'totalCount', 'latestKnownCount', 'playbackPositionMs', 'adultRated', 'notifyNewReleases', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // Synced Preferences subcollection (settings doc)
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(prefId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'playbackSpeed', 'defaultSubtitleLang', 'subtitleFontScale',
+                           'offlineModeEnabled', 'biometricLockEnabled', 'parentalControlEnabled',
+                           'maxAllowedRating', 'notifyNewEpisodes', 'notifyAccountActivity',
+                           'notifyOfflineStatus', 'readerDirection', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'playbackSpeed', 'defaultSubtitleLang', 'subtitleFontScale',
+                           'offlineModeEnabled', 'biometricLockEnabled', 'parentalControlEnabled',
+                           'parentalPinHash', 'maxAllowedRating', 'notifyNewEpisodes',
+                           'notifyAccountActivity', 'notifyOfflineStatus', 'readerDirection',
+                           'appLanguage', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserPreferences(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(prefId) &&
+                         isValidUserPreferences(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['playbackSpeed', 'defaultSubtitleLang', 'subtitleFontScale', 'readerDirection', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['appLanguage', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['offlineModeEnabled', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['biometricLockEnabled', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['parentalControlEnabled', 'parentalPinHash', 'maxAllowedRating', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['notifyNewEpisodes', 'notifyAccountActivity', 'notifyOfflineStatus', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'playbackSpeed', 'defaultSubtitleLang', 'subtitleFontScale',
+                             'offlineModeEnabled', 'biometricLockEnabled', 'parentalControlEnabled',
+                             'parentalPinHash', 'maxAllowedRating', 'notifyNewEpisodes',
+                             'notifyAccountActivity', 'notifyOfflineStatus', 'readerDirection',
+                             'appLanguage', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(prefId);
+      }
+
+      // Real-time Notifications subcollection
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'type', 'title', 'message', 'read', 'deviceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'type', 'title', 'message', 'mediaId', 'read', 'deviceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAppNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidAppNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().type == existing().type &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

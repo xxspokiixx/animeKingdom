@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and cross-device sync state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "lastActiveDevice": {
+          "type": "string",
+          "description": "Model name of the most recently synced device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "email", "lastActiveDevice", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Synced anime or manhwa entry in the user's personalized watchlist.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "Slug or identifier of the anime or manhwa."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["ANIME", "MANHWA"],
+          "description": "Media category."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ANIMEFLV", "TIOANIME", "JKANIME", "MANGADEX", "LOCAL"],
+          "description": "Origin source provider."
+        },
+        "title": {
+          "type": "string",
+          "description": "Series title."
+        },
+        "coverUrl": {
+          "type": "string",
+          "description": "Optional cover artwork URL."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WATCHING", "READING", "PLAN_TO", "COMPLETED"],
+          "description": "Tracking status."
+        },
+        "progress": {
+          "type": "integer",
+          "description": "Current episode or chapter number."
+        },
+        "totalCount": {
+          "type": "integer",
+          "description": "Total known episodes or chapters."
+        },
+        "latestKnownCount": {
+          "type": "integer",
+          "description": "Latest episode/chapter count checked for release alerts."
+        },
+        "playbackPositionMs": {
+          "type": "integer",
+          "description": "Saved playback timestamp in milliseconds for cross-device resume."
+        },
+        "adultRated": {
+          "type": "boolean",
+          "description": "Whether the title carries a mature/18+ content rating."
+        },
+        "notifyNewReleases": {
+          "type": "boolean",
+          "description": "Whether automated release notifications are enabled for this title."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "mediaId",
+        "mediaType",
+        "source",
+        "title",
+        "status",
+        "progress",
+        "totalCount",
+        "latestKnownCount",
+        "playbackPositionMs",
+        "adultRated",
+        "notifyNewReleases",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synced playback, reader, parental control, biometric, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "playbackSpeed": {
+          "type": "number",
+          "description": "Default ExoPlayer playback speed (0.5 to 2.0)."
+        },
+        "defaultSubtitleLang": {
+          "type": "string",
+          "enum": ["ES", "EN", "OFF"],
+          "description": "Preferred subtitle track language."
+        },
+        "subtitleFontScale": {
+          "type": "number",
+          "description": "Subtitle font scale factor (0.75 to 2.0)."
+        },
+        "offlineModeEnabled": {
+          "type": "boolean",
+          "description": "Whether offline-only viewing mode is active."
+        },
+        "biometricLockEnabled": {
+          "type": "boolean",
+          "description": "Whether biometric unlock is required on app entry."
+        },
+        "parentalControlEnabled": {
+          "type": "boolean",
+          "description": "Whether parental content filtering and PIN guard are active."
+        },
+        "parentalPinHash": {
+          "type": "string",
+          "description": "SHA-256 hash of the 4-digit parental PIN."
+        },
+        "maxAllowedRating": {
+          "type": "string",
+          "enum": ["ALL", "TEEN", "MATURE"],
+          "description": "Maximum allowed age rating."
+        },
+        "notifyNewEpisodes": {
+          "type": "boolean",
+          "description": "Enable automated new episode/chapter release notifications."
+        },
+        "notifyAccountActivity": {
+          "type": "boolean",
+          "description": "Enable real-time account activity notifications."
+        },
+        "notifyOfflineStatus": {
+          "type": "boolean",
+          "description": "Enable real-time offline status and download notifications."
+        },
+        "readerDirection": {
+          "type": "string",
+          "enum": ["VERTICAL", "PAGED"],
+          "description": "Manhwa reader layout mode."
+        },
+        "appLanguage": {
+          "type": "string",
+          "enum": ["EN", "ES"],
+          "description": "Selected UI language (EN or ES)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "playbackSpeed",
+        "defaultSubtitleLang",
+        "subtitleFontScale",
+        "offlineModeEnabled",
+        "biometricLockEnabled",
+        "parentalControlEnabled",
+        "maxAllowedRating",
+        "notifyNewEpisodes",
+        "notifyAccountActivity",
+        "notifyOfflineStatus",
+        "readerDirection",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Real-time synced notification for episode releases, account activity, and offline status updates.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["NEW_EPISODE", "ACCOUNT_ACTIVITY", "OFFLINE_STATUS"],
+          "description": "Notification category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification headline."
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification body message."
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "Optional related anime/manhwa ID."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether the notification has been read."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Originating device label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "type", "title", "message", "read", "deviceName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and device sync state."
+    },
+    "/users/{userId}/watchlist/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User's synced anime and manhwa watchlist items."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User's synced settings document (settings)."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User's real-time notifications feed."
+    }
+  }
+}

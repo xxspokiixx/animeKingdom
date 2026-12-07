@@ -1,0 +1,6 @@
+{
+  "name": "KuroStream",
+  "description": "Dark-mode manhwa reader and anime streaming app supporting AnimeFLV and TioAnime with offline downloads, integrated subtitles, cross-device watchlist sync, parental controls, and biometric lock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">KuroStream</string>
+    <string name="tagline">Obsidian Anime &amp; Manhwa Hub</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_subtitle">Sync watchlists, playback speed, subtitles, and offline status across every device.</string>
+    <string name="offline_mode_banner">Offline Viewing Mode Active — Data Saver On</string>
+    <string name="network_offline_banner">No Internet Connection — Showing Cached &amp; Downloaded Media</string>
+    <string name="biometric_prompt_title">Unlock KuroStream</string>
+    <string name="biometric_prompt_subtitle">Verify your identity to access your synced library</string>
+    <string name="parental_locked_title">Restricted Content</string>
+    <string name="parental_locked_message">Enter your 4-digit Parental Control PIN to view mature titles.</string>
+    <string name="nav_anime">Anime</string>
+    <string name="nav_manhwa">Manhwa</string>
+    <string name="nav_watchlist">Watchlist</string>
+    <string name="nav_offline">Offline</string>
+    <string name="nav_settings">Security</string>
+</resources>

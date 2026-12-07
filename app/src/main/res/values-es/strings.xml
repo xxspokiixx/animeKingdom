@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">KuroStream</string>
+    <string name="tagline">Centro Obsidian de Anime y Manhwa</string>
+    <string name="sign_in_with_google">Iniciar sesión con Google</string>
+    <string name="auth_subtitle">Sincroniza listas, velocidad de reproducción, subtítulos y estado sin conexión en todos tus dispositivos.</string>
+    <string name="offline_mode_banner">Modo Sin Conexión Activo — Ahorro de Datos</string>
+    <string name="network_offline_banner">Sin Conexión a Internet — Mostrando Descargas Locales</string>
+    <string name="biometric_prompt_title">Desbloquear KuroStream</string>
+    <string name="biometric_prompt_subtitle">Verifica tu identidad para acceder a tu biblioteca sincronizada</string>
+    <string name="parental_locked_title">Contenido Restringido</string>
+    <string name="parental_locked_message">Ingresa tu PIN parental de 4 dígitos para ver títulos para adultos.</string>
+    <string name="nav_anime">Anime</string>
+    <string name="nav_manhwa">Manhwa</string>
+    <string name="nav_watchlist">Mi Lista</string>
+    <string name="nav_offline">Sin Red</string>
+    <string name="nav_settings">Ajustes</string>
+</resources>
