@@ -41,6 +41,14 @@ S15. Pagination for the three anime catalogs: "solo muestran pocos animes" — a
 
 S16. For JKAnime specifically, the user named the real sections ("animes, donghuas, ovas y hentai") and the "Directorio" advanced-search page; the client must use the site's real endpoints and report which filters exist.
 
+S18. User report (verbatim): "cuando reproducimos anime se queda visible 'exit fullscreen' y el mensaje del filtro del player. Que aparezcan y desaparescan junto con los botones del player." Acceptance: fullscreen toggle and Anime4K badge/overlay share the existing player-controls visibility state on phone and TV.
+
+S19. User request (verbatim): "agreguemos la opcion de verificar si hay update nuevo al abrir la app y poder actualizar desde la app." Acceptance: on app open the app checks the latest GitHub release, offers Update/Later, and can download+install the matching APK without new dependencies or crashes.
+
+S20. User report (verbatim): "MangaDex, al seleccionar manwha en las secciones MangaDex al ser el primero por default muestra un error, al presionar retry carga bien. Solucionemos estos." Acceptance: first MangaDex catalog load succeeds without needing Retry (POWBlock/WebView challenge handling).
+
+S21. User report (verbatim): "Al seleccionar un manhwa como ahorita el primero 'na honjaman level-up' muestra puro texto y no carga ningun capitulo en la seccion chapters , solucionemos esto." Acceptance: MangaDex detail returns real chapters for that title (language/pages filtering fixed).
+
 S17. User request (verbatim): "animeflv no tiene categorias visibles. tanto para jkanime, tioanime, animeflv y tmb aplica para manwha, las categorias deben estar en un colapsable para que no abarque tanto en el UI, o has que sean listas con dropdown, algo mas user friendly". Acceptance criterion: all four catalogs (3 anime + manhwa) present their filter groups inside a collapsed-by-default panel with dropdown lists, on phone and TV; the panel shows a summary/selection state when collapsed and does not flood the screen with chips. AnimeFLV's existing "Anime" category must be visible there.
 
 ## Tasks
@@ -58,6 +66,9 @@ T10 [S13] route: inline | status: done | commit: - | Section/category chips and 
 T11 [S14,S16] route: delegated (3 parallel writers) | status: done | commit: - | AnimeFLV/TioAnime/JKAnime `fetchCatalog(page, category, genre, status, sort)` + `fetchFilters()` from real endpoints, with JVM tests.
 T12 [S14,S15] route: inline | status: done | commit: - | `AnimeFilterOption`/`AnimeCatalogFilters` models, MediaRepository dispatch + `loadAnimeFilters`, ViewModel filter state/`loadMoreAnime`, filter rows and Load more on phone and TV.
 T13 [S14,S15] route: inline | status: done | commit: - | Build, 49 unit tests, ADB verification of JKAnime categories/genres/status/sort and Load more.
+T15 [S18] route: delegated (worker) | status: in progress | commit: - | Tie player overlays to controls visibility.
+T16 [S19] route: delegated (worker) | status: in progress | commit: - | In-app GitHub update check and install.
+T17 [S20,S21] route: inline | status: in progress | commit: - | Fix MangaDex first-load challenge and chapter extraction.
 T14 [S17] route: inline | status: done | commit: - | Shared `CatalogFilterPanel` (phone: ExposedDropdownMenuBox; TV: collapsible pills) replaces the chip rows in the 3 anime + manhwa catalog screens; ADB verified collapsed default and working dropdown selection.
 
 ## Log
@@ -131,6 +142,16 @@ L18. Final anime-catalog state (2026-12-08): `:app:testDebugUnitTest :app:assemb
   - AnimeFLV uses `/anime/page/N/` and `/genre/<slug>/page/N/`, 41 real genres via `wp-json/wp/v2/genre`; it has NO status taxonomy, no donghua/ova/hentai category, and HTML `orderby` params are ignored (date-descending only). Those groups are omitted from its UI rather than advertised.
   - Compilation fixes during verification: added `@OptIn(ExperimentalLayoutApi::class)` to the phone `AnimeFilterRow` helper, added the missing `genre` argument in a TioAnime test, and corrected a JKAnime test expectation (`anime` + `recent` must still send `tipo=animes`).
   - `gentle-ai` CLI still unavailable: no native RDD review ran. (Resolved later: gentle-ai v5.2.0 installed from source via the official Windows installer; `review assess` now runs and reports `high` risk due to the `gradlew` mode change and the workflow shell.)
+
+L24. Verification on R52RC08JS2E (JDK 21, `:app:testDebugUnitTest :app:assembleDebug` = 49/49, APK installed):
+  - Player overlays: on entering an episode, "Fullscreen" and the "mpvRx · Anime4K Mode A (M)" badge are visible; after 6 s both disappear (`uiautomator` shows only title/subtitle); tapping the video brings both back. S18 PASS.
+  - MangaDex first load: opened the Manhwa tab with MangaDex as default — catalog rendered with covers and NO error/Retry on the first attempt; screenshot `md-first.png` 2.5 MB. S20 PASS.
+  - MangaDex chapters: "Na Honjaman Level-Up" detail now renders chapter rows (7 visible after scrolling) instead of text only. S21 PASS.
+  - Update checker: installed and invoked on app open, but NO dialog appeared. Cause: `xxspokiixx/animeKingdom` is a PRIVATE repo, so unauthenticated `https://api.github.com/repos/xxspokiixx/animeKingdom/releases/latest` returns HTTP 404 (verified with curl and `gh api`; `gh` succeeds only because it is authenticated). S19 is therefore NOT functional without either making the repo public, shipping a token (rejected), or a public version endpoint. Requires a user decision.
+
+L23. New user reports (verbatim): "1. cuando reproducimos anime se queda visible 'exit fullscreen' y el mensaje del filtro del player. Que aparezcan y desaparescan junto con los botones del player. 2. agreguemos la opcion de verificar si hay update nuevo al abrir la app y poder actualizar desde la app. 3. MangaDex, al seleccionar manwha en las secciones MangaDex al ser el primero por default muestra un error, al presionar retry carga bien. Solucionemos estos. Ademas, Al seleccionar un manhwa como ahorita el primero 'na honjaman level-up' muestra puro texto y no carga ningun capitulo en la seccion chapters , solucionemos esto. Al terminar y probar todo haz commit, push y merge para probar en otro dispositivo los cambios"
+  - MangaDex first-load cause: `HttpClientProvider.fetchText` returned the WebView challenge HTML directly when a POWBlock challenge was detected; the second attempt had the cookie and worked, hence "Retry fixes it". Fixed by retrying the GET through OkHttp after `WebViewFetcher.fetchHtml` stores the cookie, plus accepting shorter non-challenge documents in `fetchHtml` and raising the wait to 18 s.
+  - MangaDex chapters cause: `fetchChapters` restricted to `translatedLanguage[]=es|en` and dropped chapters with `pages <= 0`; "na honjaman level-up" has raw/other-language chapters, so the list was empty. Fixed by removing the language filter, keeping chapters with unknown page counts (default 1), sorting by language preference (es > en > other) then chapter number, and deduplicating by chapter number.
 
 L19. New user request (verbatim): "animeflv no tiene categorias visibles. tanto para jkanime, tioanime, animeflv y tmb aplica para manwha, las categorias deben estar en un colapsable para que no abarque tanto en el UI, o has que sean listas con dropdown, algo mas user friendly"
 

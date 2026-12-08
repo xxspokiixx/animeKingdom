@@ -658,6 +658,8 @@ fun TvAnimePlayerScreen(
                 com.example.ui.player.MpvVideoViewport(
                     controller = mpvController,
                     filterConfig = filterConfig,
+                    controlsVisible = showOverlay,
+                    onControlsVisibilityChange = { showOverlay = it },
                     showTouchControls = false,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -905,7 +907,7 @@ fun TvAnimePlayerScreen(
             }
         }
 
-        if (isFullscreen) {
+        if (isFullscreen && showOverlay) {
             TvActionSurface(
                 label = "Exit fullscreen",
                 icon = Icons.Filled.FullscreenExit,

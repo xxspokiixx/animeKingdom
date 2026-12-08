@@ -44,7 +44,7 @@ object WebViewFetcher {
         context: Context,
         url: String,
         referer: String? = null,
-        maxWaitMs: Long = 12_000L,
+        maxWaitMs: Long = 18_000L,
     ): String = fetchMutex.withLock {
         withContext(Dispatchers.Main) {
             val webView = WebView(context.applicationContext)
@@ -88,7 +88,7 @@ object WebViewFetcher {
                     val html = evalOuterHtml(webView)
                     if (html.isNotBlank()) {
                         latestHtml = html
-                        if (!isChallengeBody(html) && html.length > 800) {
+                        if (!isChallengeBody(html) && html.length > 200) {
                             solved = true
                             break
                         }

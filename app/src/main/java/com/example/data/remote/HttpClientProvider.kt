@@ -86,7 +86,28 @@ object HttpClientProvider {
 
     suspend fun fetchText(url: String, referer: String? = null): String {
         require(isSafeHttpUrl(url)) { "Unsafe URL rejected: $url" }
-        val attempt = withContext(Dispatchers.IO) {
+        val (code, ok, body) = get(url, referer)
+        val isProtected = code == 403 || code == 503 || WebViewFetcher.isChallengeBody(body)
+        if (isProtected) {
+            val ctx = appContext
+            if (ctx != null) {
+                // The WebView solves the JS challenge and stores the cookie in the shared
+                // CookieManager. Retry through OkHttp so callers get the real JSON payload
+                // instead of the challenge HTML on the first attempt.
+                WebViewFetcher.fetchHtml(ctx, url, referer)
+                val retry = get(url, referer)
+                if (retry.second && !WebViewFetcher.isChallengeBody(retry.third)) return retry.third
+            }
+            throw IllegalStateException("HTTP $code fetching $url")
+        }
+        if (!ok) {
+            throw IllegalStateException("HTTP $code fetching $url")
+        }
+        return body
+    }
+
+    private suspend fun get(url: String, referer: String?): Triple<Int, Boolean, String> =
+        withContext(Dispatchers.IO) {
             val builder = Request.Builder().url(url).get()
             if (!referer.isNullOrBlank() && isSafeHttpUrl(referer)) {
                 builder.header("Referer", referer)
@@ -96,20 +117,4 @@ object HttpClientProvider {
                 Triple(response.code, response.isSuccessful, body)
             }
         }
-
-        val (code, ok, body) = attempt
-        val isProtected = code == 403 || code == 503 || WebViewFetcher.isChallengeBody(body)
-        if (isProtected) {
-            val ctx = appContext
-            if (ctx != null) {
-                val html = WebViewFetcher.fetchHtml(ctx, url, referer)
-                if (html.isNotBlank()) return html
-            }
-            throw IllegalStateException("HTTP $code fetching $url")
-        }
-        if (!ok) {
-            throw IllegalStateException("HTTP $code fetching $url")
-        }
-        return body
-    }
 }

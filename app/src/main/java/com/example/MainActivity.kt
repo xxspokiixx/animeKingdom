@@ -41,6 +41,9 @@ import com.example.ui.theme.stringsFor
 import com.example.ui.tv.KuroTvShell
 import com.example.ui.tv.KuroTvTheme
 import com.example.ui.tv.isTvDevice
+import com.example.ui.update.UpdateDialog
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateChecker.UpdateInfo
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -71,6 +74,12 @@ fun AppContent() {
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val languageStore = remember(context) { LanguageStore(context.applicationContext) }
     val localLanguage by languageStore.languageFlow.collectAsStateWithLifecycle(initialValue = AppLanguage.EN)
+
+    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val info = AppUpdateChecker.checkOnce(BuildConfig.VERSION_NAME)
+        if (info != null && !AppUpdateChecker.dismissedThisProcess) pendingUpdate = info
+    }
 
     var currentUser by remember { mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull()) }
     DisposableEffect(Unit) {
@@ -163,5 +172,22 @@ fun AppContent() {
                 }
             }
         }
+    }
+
+    pendingUpdate?.let { info ->
+        UpdateDialog(
+            version = info.version,
+            releaseNotes = info.releaseNotes,
+            onUpdate = {
+                pendingUpdate = null
+                scope.launch {
+                    AppUpdateChecker.applyUpdate(context.applicationContext, info)
+                }
+            },
+            onLater = {
+                AppUpdateChecker.dismissedThisProcess = true
+                pendingUpdate = null
+            },
+        )
     }
 }
