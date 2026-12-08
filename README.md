@@ -90,6 +90,22 @@ produce APKs). `.github/workflows/release.yml` computes the next version from th
 on a new GitHub Release. Required repository secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`,
 `KEY_PASSWORD` and `GOOGLE_SERVICES_BASE64`.
 
+## Ownership and code protection
+
+All source, assets and releases are **copyright (c) 2026 xxspokiixx — all rights reserved**
+(see [LICENSE](LICENSE)). A public repository can be viewed, cloned or forked by anyone; that is a
+GitHub property, not a license to reuse the code. Practical protections in place:
+
+- Release APKs are minified and obfuscated with R8, and resource-shrunk.
+- `google-services.json`, keystores, `local.properties` and `.env` are gitignored; secret scanning
+  and push protection are enabled on the repository.
+- Releases are published only from this repository's own workflow, so the signed APKs come from
+  reviewed merges.
+
+If you find unauthorized copies or derivative products, use GitHub's copyright/DMCA takedown
+process. Keeping critical logic server-side is the only reliable way to prevent extraction; the
+client scrapers in this project are necessarily distributable with the app.
+
 ## Notes
 
 Third-party catalog endpoints can change without notice; scrapers are isolated per source in
