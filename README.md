@@ -50,6 +50,18 @@ A local `google-services.json` and `debug.keystore` are required to build. Debug
 `BuildConfig.DEBUG`-gated guest session so catalogs and players can be exercised without a Google
 sign-in; release builds keep the normal sign-in gate.
 
+### Google sign-in setup
+
+Google Identity Services requires the signing certificate fingerprint to be registered in the
+Firebase project. Add these **SHA-1** fingerprints under *Firebase console → Project settings →
+Your apps → Android (`com.aistudio.kurostream.mwxkqt`) → Add fingerprint*:
+
+- Release APKs built by CI: `6C:76:98:A4:14:BB:DF:6C:B6:47:87:5F:83:64:02:70:D7:6D:94:5D`
+- Local debug builds: `57:C9:D7:2F:1B:F1:02:FD:C4:3C:6D:37:0C:E7:5B:43:BC:31:58:F9`
+
+Without a matching fingerprint, selecting a Google account fails with `Account reauth failed`.
+Provide the real config through the `GOOGLE_SERVICES_BASE64` repository secret so CI builds use it.
+
 Release builds use R8 minification, resource shrinking, English/Spanish-only resources and ABI-split
 APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, plus universal):
 
