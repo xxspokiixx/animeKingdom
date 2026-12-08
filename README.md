@@ -81,10 +81,11 @@ connected ADB device with `uiautomator dump` and screenshots.
 
 ## Releases
 
-Every push to `main` runs `.github/workflows/release.yml`, which computes the next version from the
-latest `v*` tag (first release: **v0.1**, later ones bump the patch), builds signed APKs, and uploads
-them as assets on a new GitHub Release. The required repository secrets are `KEYSTORE_BASE64`,
-`STORE_PASSWORD` and `KEY_PASSWORD`.
+A release is created only when a pull request is **merged into `main`** (ordinary commits do not
+produce APKs). `.github/workflows/release.yml` computes the next version from the latest `v*` tag
+(first release: **v0.1**, later ones bump the patch), builds signed APKs, and uploads them as assets
+on a new GitHub Release. Required repository secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`,
+`KEY_PASSWORD` and `GOOGLE_SERVICES_BASE64`.
 
 ## Notes
 
