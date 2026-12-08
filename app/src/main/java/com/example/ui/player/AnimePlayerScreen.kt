@@ -17,6 +17,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,6 +182,7 @@ fun AnimePlayerScreen(
     var subtitleLang by remember(prefs.defaultSubtitleLang) { mutableStateOf(prefs.defaultSubtitleLang) }
     var subtitleScale by remember(prefs.subtitleFontScale) { mutableFloatStateOf(prefs.subtitleFontScale.toFloat()) }
     var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
+    var showControls by remember { mutableStateOf(true) }
 
     val watchlistDocId = remember(animeId, sourceName) {
         "ANIME_${sourceName}_$animeId".replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
@@ -496,6 +498,10 @@ fun AnimePlayerScreen(
                     .fillMaxWidth()
                     .then(if (isFullscreen) Modifier.fillMaxSize() else Modifier.aspectRatio(16f / 9f))
                     .background(MaterialTheme.colorScheme.surface)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { showControls = !showControls }
                     .focusable()
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && activeEngine != PlayerEngineMode.WEB_EMBED) {
@@ -601,6 +607,8 @@ fun AnimePlayerScreen(
                         MpvVideoViewport(
                             controller = mpvController,
                             filterConfig = filterConfig,
+                            controlsVisible = showControls,
+                            onControlsVisibilityChange = { showControls = it },
                             showTouchControls = true,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -641,18 +649,20 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                Button(
-                    onClick = { isFullscreen = !isFullscreen },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                        .testTag("player_fullscreen_toggle"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    Text(if (isFullscreen) "Exit fullscreen" else "Fullscreen")
+                if (showControls) {
+                    Button(
+                        onClick = { isFullscreen = !isFullscreen },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp)
+                            .testTag("player_fullscreen_toggle"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        Text(if (isFullscreen) "Exit fullscreen" else "Fullscreen")
+                    }
                 }
             }
 

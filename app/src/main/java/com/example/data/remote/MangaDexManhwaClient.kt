@@ -73,20 +73,20 @@ class MangaDexManhwaClient {
     }
 
     suspend fun fetchChapters(manhwaId: String): List<ManhwaChapter> {
-        val url =
-            "$apiBase/manga/$manhwaId/feed?translatedLanguage[]=es&translatedLanguage[]=en&order[chapter]=desc&limit=100"
+        // Do not filter by translated language: many series only have raw/ja/ko chapters.
+        val url = "$apiBase/manga/$manhwaId/feed?order[chapter]=desc&limit=100"
         val raw = HttpClientProvider.fetchText(url)
         val data = json.parseToJsonElement(raw).jsonObject["data"]?.jsonArray.orEmpty()
         return data.mapNotNull { el ->
             val obj = el.jsonObject
             val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val attrs = obj["attributes"]?.jsonObject ?: return@mapNotNull null
-            val ch = attrs["chapter"]?.jsonPrimitive?.content ?: "0"
+            val ch = attrs["chapter"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val title = attrs["title"]?.jsonPrimitive?.content ?: ""
             val lang = attrs["translatedLanguage"]?.jsonPrimitive?.content ?: "en"
-            val pages = attrs["pages"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-            if (pages <= 0) null
-            else ManhwaChapter(
+            // Pages are often absent for external chapters; keep the chapter anyway.
+            val pages = attrs["pages"]?.jsonPrimitive?.content?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            ManhwaChapter(
                 id = id,
                 manhwaId = manhwaId,
                 chapterNumber = ch,
@@ -94,7 +94,16 @@ class MangaDexManhwaClient {
                 language = lang.uppercase(),
                 pageCount = pages,
             )
-        }
+        }.sortedWith(
+            compareBy<ManhwaChapter> { languageRank(it.language) }
+                .thenByDescending { it.chapterNumber.toDoubleOrNull() ?: 0.0 }
+        ).distinctBy { it.chapterNumber }
+    }
+
+    private fun languageRank(language: String): Int = when (language.lowercase()) {
+        "es", "es-la" -> 0
+        "en" -> 1
+        else -> 2
     }
 
     suspend fun fetchChapterPages(chapterId: String): List<String> {

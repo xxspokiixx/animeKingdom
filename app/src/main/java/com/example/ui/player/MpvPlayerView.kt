@@ -8,8 +8,6 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -396,29 +391,21 @@ class MpvPlayerController(
 fun MpvVideoViewport(
     controller: MpvPlayerController,
     filterConfig: Anime4KFilterConfig,
+    controlsVisible: Boolean,
+    onControlsVisibilityChange: (Boolean) -> Unit,
     showTouchControls: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val state by controller.uiState.collectAsStateWithLifecycle()
-    var controlsVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(controlsVisible, state.isPlaying) {
         if (showTouchControls && controlsVisible && state.isPlaying) {
             delay(4000L)
-            controlsVisible = false
+            onControlsVisibilityChange(false)
         }
     }
 
-    Box(
-        modifier = modifier
-            .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                if (showTouchControls) controlsVisible = !controlsVisible
-            }
-    ) {
+    Box(modifier = modifier.background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 SurfaceView(ctx).apply {
@@ -453,25 +440,27 @@ fun MpvVideoViewport(
             )
         }
 
-        // Top badge showing active mpvRx + Anime4K shader pipeline
-        Surface(
-            color = Color(0x990B0D12),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(10.dp),
-        ) {
-            val badge = if (filterConfig.mode == Anime4KMode.OFF) {
-                "mpvRx · Original"
-            } else {
-                "mpvRx · Anime4K ${filterConfig.mode.shortLabel} (${filterConfig.quality.suffix})"
+        // Top badge showing active mpvRx + Anime4K shader pipeline; hidden with the player controls
+        if (controlsVisible) {
+            Surface(
+                color = Color(0x990B0D12),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp),
+            ) {
+                val badge = if (filterConfig.mode == Anime4KMode.OFF) {
+                    "mpvRx · Original"
+                } else {
+                    "mpvRx · Anime4K ${filterConfig.mode.shortLabel} (${filterConfig.quality.suffix})"
+                }
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
         }
 
         if (showTouchControls && controlsVisible) {
