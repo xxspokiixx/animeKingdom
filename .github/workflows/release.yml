@@ -61,9 +61,16 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/release.jks
           chmod 600 app/release.jks
 
-      - name: Provide placeholder google-services.json
+      - name: Provide google-services.json
         shell: bash
+        env:
+          GOOGLE_SERVICES_BASE64: ${{ secrets.GOOGLE_SERVICES_BASE64 }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_BASE64" | base64 -d > app/google-services.json
+            echo "Using real Firebase configuration from secret"
+            exit 0
+          fi
           cat > app/google-services.json <<'JSON'
           {
             "project_info": {
