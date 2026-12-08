@@ -42,7 +42,7 @@ service cloud.firestore {
       return data.userId is string && data.userId == request.auth.uid &&
              data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 180 &&
              data.mediaType in ['ANIME', 'MANHWA'] &&
-             data.source in ['ANIMEFLV', 'TIOANIME', 'JKANIME', 'MANGADEX', 'LOCAL'] &&
+             data.source in ['ANIMEFLV', 'TIOANIME', 'JKANIME', 'MANGADEX', 'MANHWAWEB', 'LECTORMANGAS', 'KYUDENZONE', 'LOCAL'] &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
              (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 600)) &&
              data.status in ['WATCHING', 'READING', 'PLAN_TO', 'COMPLETED'] &&

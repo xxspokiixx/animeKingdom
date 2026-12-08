@@ -35,6 +35,7 @@ import java.util.UUID
 class CloudSyncRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth,
+    private val guestUserId: String? = null,
 ) {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -43,7 +44,7 @@ class CloudSyncRepository(
     )
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth.currentUser?.uid ?: guestUserId
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
@@ -58,8 +59,9 @@ class CloudSyncRepository(
     }
 
     suspend fun ensureUserSessionSynced(): Result<Unit> {
-        val uid = auth.currentUser?.uid
+        val uid = auth.currentUser?.uid ?: guestUserId
             ?: return Result.failure(IllegalStateException("Unauthenticated"))
+        if (auth.currentUser == null) return Result.success(Unit)
         val user = auth.currentUser!!
         val profilePath = "users/$uid"
         val prefsPath = "users/$uid/preferences/settings"

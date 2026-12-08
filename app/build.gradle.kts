@@ -17,10 +17,25 @@ android {
     applicationId = "com.aistudio.kurostream.mwxkqt"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = (System.getenv("VERSION_CODE") ?: findProperty("VERSION_CODE")?.toString())?.toIntOrNull() ?: 1
+    versionName = System.getenv("VERSION_NAME") ?: findProperty("VERSION_NAME")?.toString() ?: "0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  androidResources {
+    // Keep only the locales the app actually ships; dependency resources are a large
+    // part of APK size and resident memory on low-end devices.
+    localeFilters += listOf("en", "es")
+  }
+
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+      isUniversalApk = true
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -30,7 +45,7 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
@@ -43,8 +58,9 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      isCrunchPngs = true
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

@@ -1,7 +1,9 @@
 package com.example.data.remote
 
 import android.util.Base64
+import com.example.model.AnimeCatalogFilters
 import com.example.model.AnimeDetail
+import com.example.model.AnimeFilterOption
 import com.example.model.AnimeItem
 import com.example.model.AnimeSource
 import com.example.model.EpisodeSummary
@@ -15,10 +17,100 @@ import org.jsoup.Jsoup
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
+internal const val ANIMEFLV_BASE_URL = "https://animeflv.or.at"
+
+private val catalogJson = Json { ignoreUnknownKeys = true; isLenient = true }
+private val animeFlvSlugRegex = Regex("""/anime/([^/?#]+)""")
+
+fun parseAnimeFlvCatalogHtml(
+    html: String,
+    baseUrl: String = ANIMEFLV_BASE_URL,
+    genre: String? = null,
+): List<AnimeItem> {
+    val doc = Jsoup.parse(html, baseUrl)
+    val genreSlug = genre?.trim()?.lowercase()
+    return doc.select("div.List-Episodes.listCats div.ht_grid_1_4, div.List-Episodes.listCats div.ht_grid_1_5")
+        .mapNotNull { card ->
+            val href = card.selectFirst("a.thumbnail-link")?.attr("href").orEmpty().trim()
+            val slug = animeFlvSlugRegex.find(href)?.groupValues?.getOrNull(1).orEmpty()
+            val title = card.selectFirst("h2.entry-title")?.text()?.trim().orEmpty()
+            if (slug.isBlank() || title.isBlank()) return@mapNotNull null
+            val cover = card.selectFirst("img.anime-image, img")?.absUrl("src").orEmpty()
+            val classes = card.className().lowercase()
+            val adult = listOf("ecchi", "elenco-adulto", "hentai")
+                .any { classes.contains("genre-$it") || it == genreSlug }
+            AnimeItem(
+                id = slug,
+                title = title,
+                coverUrl = cover,
+                source = AnimeSource.ANIMEFLV.name,
+                latestEpisode = 0,
+                typeLabel = "Anime",
+                adultRated = adult,
+            )
+        }
+        .distinctBy { it.id }
+}
+
+fun parseAnimeFlvFilters(genreJson: String): AnimeCatalogFilters {
+    val genres = runCatching {
+        catalogJson.parseToJsonElement(genreJson).jsonArray.mapNotNull { element ->
+            val obj = element.jsonObject
+            val value = obj["slug"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val label = obj["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val count = obj["count"]?.jsonPrimitive?.intOrNull ?: 0
+            if (value.isBlank() || label.isBlank() || count <= 0) null
+            else AnimeFilterOption(value, label)
+        }.distinctBy { it.value }.sortedBy { it.label.lowercase() }
+    }.getOrDefault(emptyList())
+    return AnimeCatalogFilters(
+        categories = listOf(AnimeFilterOption("anime", "Anime")),
+        genres = genres,
+        // The site exposes no status taxonomy and no popularity ordering.
+        statuses = emptyList(),
+        sorts = listOf(AnimeFilterOption("recent", "Más recientes")),
+    )
+}
+
+fun buildAnimeFlvCatalogUrl(
+    page: Int,
+    category: String? = null,
+    genre: String? = null,
+    status: String? = null,
+    sort: String? = null,
+): String {
+    val genreSlug = genre?.trim()?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
+    val path = if (genreSlug != null) {
+        "$ANIMEFLV_BASE_URL/genre/$genreSlug/"
+    } else {
+        "$ANIMEFLV_BASE_URL/anime/"
+    }
+    val paged = if (page > 1) "${path}page/$page/" else path
+    // Category, status and sort tokens without a real endpoint are ignored.
+    return paged
+}
+
 class AnimeFlvScraper {
-    private val baseUrl = "https://animeflv.or.at"
+    private val baseUrl = ANIMEFLV_BASE_URL
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val episodePermalinkCache = ConcurrentHashMap<String, String>()
+
+    suspend fun fetchCatalog(
+        page: Int = 1,
+        category: String? = null,
+        genre: String? = null,
+        status: String? = null,
+        sort: String? = null,
+    ): List<AnimeItem> {
+        val url = buildAnimeFlvCatalogUrl(page, category, genre, status, sort)
+        val html = HttpClientProvider.fetchText(url, referer = baseUrl)
+        return parseAnimeFlvCatalogHtml(html, baseUrl, genre)
+    }
+
+    suspend fun fetchFilters(): AnimeCatalogFilters = runCatching {
+        val url = "$baseUrl/wp-json/wp/v2/genre?per_page=100&orderby=name&order=asc&_fields=slug,name,count"
+        parseAnimeFlvFilters(HttpClientProvider.fetchText(url, referer = baseUrl))
+    }.getOrDefault(AnimeCatalogFilters())
 
     suspend fun fetchLatestAndTrending(): List<AnimeItem> {
         val html = HttpClientProvider.fetchText(baseUrl)

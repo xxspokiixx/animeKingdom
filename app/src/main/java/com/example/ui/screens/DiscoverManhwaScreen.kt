@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
@@ -33,6 +36,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,10 +61,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.model.AnimeFilterOption
 import com.example.model.AnimeSource
 import com.example.model.ManhwaItem
 import com.example.model.MediaType
 import com.example.model.WatchStatus
+import com.example.ui.components.CatalogFilterPanel
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.example.ui.viewmodel.UiState
@@ -71,6 +78,10 @@ fun DiscoverManhwaScreen(
 ) {
     val strings = LocalAppStrings.current
     val manhwaFeed by viewModel.manhwaFeed.collectAsStateWithLifecycle()
+    val manhwaHasMore by viewModel.manhwaHasMore.collectAsStateWithLifecycle()
+    val manhwaSections by viewModel.manhwaSections.collectAsStateWithLifecycle()
+    val selectedManhwaCategory by viewModel.selectedManhwaCategory.collectAsStateWithLifecycle()
+    val selectedManhwaSource by viewModel.selectedManhwaSource.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val isOffline by viewModel.isEffectiveOffline.collectAsStateWithLifecycle()
     val watchlistState by viewModel.watchlistState.collectAsStateWithLifecycle()
@@ -134,12 +145,20 @@ fun DiscoverManhwaScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(strings.searchManhwaHint) },
+                    placeholder = { Text("Search ${selectedManhwaSource.label}...") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
-                            IconButton(onClick = { viewModel.refreshManhwaFeed(searchQuery) }) {
-                                Icon(Icons.Filled.Search, contentDescription = "Run manhwa search")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    searchQuery = ""
+                                    viewModel.refreshManhwaFeed()
+                                }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Clear manhwa search")
+                                }
+                                IconButton(onClick = { viewModel.refreshManhwaFeed(searchQuery) }) {
+                                    Icon(Icons.Filled.Search, contentDescription = "Run manhwa search")
+                                }
                             }
                         }
                     },
@@ -150,6 +169,41 @@ fun DiscoverManhwaScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("manhwa_search_input"),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnimeSource.manhwaSources.forEach { source ->
+                        FilterChip(
+                            selected = selectedManhwaSource == source,
+                            onClick = { viewModel.selectManhwaSource(source) },
+                            label = { Text(source.label) },
+                            modifier = Modifier.testTag("manhwa_source_chip_${source.name}"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                }
+
+                CatalogFilterPanel(
+                    categories = manhwaSections.map { AnimeFilterOption(it.second, it.first) },
+                    genres = emptyList(),
+                    statuses = emptyList(),
+                    sorts = emptyList(),
+                    selectedCategory = selectedManhwaCategory,
+                    selectedGenre = "",
+                    selectedStatus = "",
+                    selectedSort = "",
+                    onCategoryChange = { viewModel.selectManhwaCategory(it) },
+                    onGenreChange = {},
+                    onStatusChange = {},
+                    onSortChange = {},
                 )
             }
         }
@@ -215,7 +269,7 @@ fun DiscoverManhwaScreen(
                                 viewModel.addOrUpdateWatchlist(
                                     mediaId = manhwa.id,
                                     mediaType = MediaType.MANHWA,
-                                    source = AnimeSource.MANGADEX.name,
+                                    source = AnimeSource.fromManhwaId(manhwa.id).name,
                                     title = manhwa.title,
                                     coverUrl = manhwa.coverUrl,
                                     status = WatchStatus.READING,
@@ -225,6 +279,23 @@ fun DiscoverManhwaScreen(
                                 )
                             },
                         )
+                    }
+                    if (manhwaHasMore) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Button(
+                                    onClick = { viewModel.loadMoreManhwa() },
+                                    modifier = Modifier.testTag("manhwa_load_more"),
+                                ) {
+                                    Text("Load more")
+                                }
+                            }
+                        }
                     }
                 }
             }

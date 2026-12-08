@@ -94,3 +94,14 @@ data class ManhwaDetail(
         get() = contentRating.equals("erotica", ignoreCase = true) ||
             contentRating.equals("pornographic", ignoreCase = true)
 }
+
+@Serializable
+data class AnimeFilterOption(val value: String, val label: String)
+
+@Serializable
+data class AnimeCatalogFilters(
+    val categories: List<AnimeFilterOption> = emptyList(),
+    val genres: List<AnimeFilterOption> = emptyList(),
+    val statuses: List<AnimeFilterOption> = emptyList(),
+    val sorts: List<AnimeFilterOption> = emptyList(),
+)

@@ -14,6 +14,7 @@ import com.example.data.offline.NotificationHelper
 import com.example.data.offline.OfflineDownloadManager
 import com.example.data.remote.CloudflareChallengeException
 import com.example.data.remote.MediaRepository
+import com.example.model.AnimeCatalogFilters
 import com.example.model.AnimeDetail
 import com.example.model.AnimeItem
 import com.example.model.AnimeSource
@@ -98,6 +99,46 @@ class KuroStreamViewModel(
 
     private val _selectedAnimeSource = MutableStateFlow(AnimeSource.ANIMEFLV)
     val selectedAnimeSource: StateFlow<AnimeSource> = _selectedAnimeSource.asStateFlow()
+
+    private val _animeFilters = MutableStateFlow(AnimeCatalogFilters())
+    val animeFilters: StateFlow<AnimeCatalogFilters> = _animeFilters.asStateFlow()
+
+    private val _selectedAnimeCategory = MutableStateFlow("")
+    val selectedAnimeCategory: StateFlow<String> = _selectedAnimeCategory.asStateFlow()
+
+    private val _selectedAnimeGenre = MutableStateFlow("")
+    val selectedAnimeGenre: StateFlow<String> = _selectedAnimeGenre.asStateFlow()
+
+    private val _selectedAnimeStatus = MutableStateFlow("")
+    val selectedAnimeStatus: StateFlow<String> = _selectedAnimeStatus.asStateFlow()
+
+    private val _selectedAnimeSort = MutableStateFlow("")
+    val selectedAnimeSort: StateFlow<String> = _selectedAnimeSort.asStateFlow()
+
+    private val _animeHasMore = MutableStateFlow(true)
+    val animeHasMore: StateFlow<Boolean> = _animeHasMore.asStateFlow()
+
+    private val _animePage = MutableStateFlow(1)
+    val animePage: StateFlow<Int> = _animePage.asStateFlow()
+
+    private var animeQuery = ""
+
+    private val _selectedManhwaSource = MutableStateFlow(AnimeSource.MANGADEX)
+    val selectedManhwaSource: StateFlow<AnimeSource> = _selectedManhwaSource.asStateFlow()
+
+    private val _manhwaPage = MutableStateFlow(1)
+    val manhwaPage: StateFlow<Int> = _manhwaPage.asStateFlow()
+
+    private val _manhwaHasMore = MutableStateFlow(true)
+    val manhwaHasMore: StateFlow<Boolean> = _manhwaHasMore.asStateFlow()
+
+    private val _manhwaSections = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    val manhwaSections: StateFlow<List<Pair<String, String>>> = _manhwaSections.asStateFlow()
+
+    private val _selectedManhwaCategory = MutableStateFlow("")
+    val selectedManhwaCategory: StateFlow<String> = _selectedManhwaCategory.asStateFlow()
+
+    private var manhwaQuery = ""
 
     private val _animeFeed = MutableStateFlow<UiState<List<AnimeItem>>>(UiState.Loading)
     val animeFeed: StateFlow<UiState<List<AnimeItem>>> = _animeFeed.asStateFlow()
@@ -200,18 +241,71 @@ class KuroStreamViewModel(
 
     fun selectAnimeSource(source: AnimeSource) {
         _selectedAnimeSource.value = source
+        _selectedAnimeCategory.value = ""
+        _selectedAnimeGenre.value = ""
+        _selectedAnimeStatus.value = ""
+        _selectedAnimeSort.value = ""
+        viewModelScope.launch {
+            _animeFilters.value = mediaRepo.loadAnimeFilters(source)
+        }
         refreshAnimeFeed()
+    }
+
+    fun selectAnimeCategory(value: String) {
+        _selectedAnimeCategory.value = value
+        refreshAnimeFeed()
+    }
+
+    fun selectAnimeGenre(value: String) {
+        _selectedAnimeGenre.value = value
+        refreshAnimeFeed()
+    }
+
+    fun selectAnimeStatus(value: String) {
+        _selectedAnimeStatus.value = value
+        refreshAnimeFeed()
+    }
+
+    fun selectAnimeSort(value: String) {
+        _selectedAnimeSort.value = value
+        refreshAnimeFeed()
+    }
+
+    fun selectManhwaSource(source: AnimeSource) {
+        _selectedManhwaSource.value = source
+        _selectedManhwaCategory.value = ""
+        viewModelScope.launch {
+            _manhwaSections.value = mediaRepo.loadManhwaSections(source)
+        }
+        refreshManhwaFeed()
+    }
+
+    fun selectManhwaCategory(slug: String) {
+        if (_selectedManhwaCategory.value == slug) return
+        _selectedManhwaCategory.value = slug
+        refreshManhwaFeed()
     }
 
     fun refreshAnimeFeed(query: String = "") {
         viewModelScope.launch {
             _animeFeed.value = UiState.Loading
+            _animePage.value = 1
+            _animeHasMore.value = true
+            animeQuery = query.trim()
             val offline = isEffectiveOffline.value
             val source = _selectedAnimeSource.value
-            val res = if (query.isBlank()) {
-                mediaRepo.loadAnimeFeed(source, offline)
+            val res = if (animeQuery.isBlank()) {
+                mediaRepo.loadAnimeFeed(
+                    source,
+                    offline,
+                    page = 1,
+                    category = _selectedAnimeCategory.value.ifBlank { null },
+                    genre = _selectedAnimeGenre.value.ifBlank { null },
+                    status = _selectedAnimeStatus.value.ifBlank { null },
+                    sort = _selectedAnimeSort.value.ifBlank { null },
+                )
             } else {
-                mediaRepo.searchAnime(source, query)
+                mediaRepo.searchAnime(source, animeQuery)
             }
             res.onSuccess { list ->
                 val filtered = if (preferences.value.parentalControlEnabled &&
@@ -221,11 +315,43 @@ class KuroStreamViewModel(
                     list.filterNot { it.adultRated }
                 } else list
                 _animeFeed.value = UiState.Success(filtered)
+                _animeHasMore.value = animeQuery.isBlank() && list.isNotEmpty()
             }.onFailure { err ->
                 if (err is CloudflareChallengeException) {
                     _cloudflarePromptUrl.value = err.challengeUrl
                 }
                 _animeFeed.value = UiState.Error(err.message ?: "Unable to load ${source.label} feed")
+                _animeHasMore.value = false
+            }
+        }
+    }
+
+    fun loadMoreAnime() {
+        val current = _animeFeed.value as? UiState.Success ?: return
+        if (!_animeHasMore.value || animeQuery.isNotBlank()) return
+        if (isEffectiveOffline.value) {
+            _snackbarMessage.value = "Offline Mode active. Load more requires a connection."
+            return
+        }
+        viewModelScope.launch {
+            val nextPage = _animePage.value + 1
+            val source = _selectedAnimeSource.value
+            mediaRepo.loadAnimeFeed(
+                source,
+                false,
+                page = nextPage,
+                category = _selectedAnimeCategory.value.ifBlank { null },
+                genre = _selectedAnimeGenre.value.ifBlank { null },
+                status = _selectedAnimeStatus.value.ifBlank { null },
+                sort = _selectedAnimeSort.value.ifBlank { null },
+            ).onSuccess { more ->
+                val merged = (current.data + more).distinctBy { it.id }
+                _animeFeed.value = UiState.Success(merged)
+                _animePage.value = nextPage
+                _animeHasMore.value = merged.size > current.data.size
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message ?: "Unable to load more ${source.label} titles"
+                _animeHasMore.value = false
             }
         }
     }
@@ -233,20 +359,64 @@ class KuroStreamViewModel(
     fun refreshManhwaFeed(query: String = "") {
         viewModelScope.launch {
             _manhwaFeed.value = UiState.Loading
+            _manhwaPage.value = 1
+            _manhwaHasMore.value = true
+            manhwaQuery = query.trim()
             val offline = isEffectiveOffline.value
             val allowMature = !preferences.value.parentalControlEnabled ||
                 preferences.value.parsedMaxRating == ContentRating.MATURE ||
                 _parentalTempUnlocked.value
-            val res = if (query.isBlank()) {
-                mediaRepo.loadManhwaFeed(allowMature, offline)
+            val source = _selectedManhwaSource.value
+            val res = if (manhwaQuery.isBlank()) {
+                mediaRepo.loadManhwaFeed(
+                    source,
+                    allowMature,
+                    offline,
+                    page = 1,
+                    category = _selectedManhwaCategory.value.ifBlank { null },
+                )
             } else {
-                mediaRepo.searchManhwa(query, allowMature)
+                mediaRepo.searchManhwa(source, manhwaQuery, allowMature)
             }
             res.onSuccess { list ->
                 _manhwaFeed.value = UiState.Success(list)
+                _manhwaHasMore.value = manhwaQuery.isBlank() && list.isNotEmpty()
             }.onFailure { err ->
-                _manhwaFeed.value = UiState.Error(err.message ?: "Unable to load Manhwa catalog")
+                _manhwaFeed.value = UiState.Error(err.message ?: "Unable to load ${source.label} catalog")
+                _manhwaHasMore.value = false
             }
+        }
+    }
+
+    fun loadMoreManhwa() {
+        val current = _manhwaFeed.value as? UiState.Success ?: return
+        if (!_manhwaHasMore.value || manhwaQuery.isNotBlank()) return
+        if (isEffectiveOffline.value) {
+            _snackbarMessage.value = "Offline Mode active. Load more requires a connection."
+            return
+        }
+        viewModelScope.launch {
+            val nextPage = _manhwaPage.value + 1
+            val source = _selectedManhwaSource.value
+            val allowMature = !preferences.value.parentalControlEnabled ||
+                preferences.value.parsedMaxRating == ContentRating.MATURE ||
+                _parentalTempUnlocked.value
+            mediaRepo.loadManhwaFeed(
+                source,
+                allowMature,
+                false,
+                page = nextPage,
+                category = _selectedManhwaCategory.value.ifBlank { null },
+            ).onSuccess { more ->
+                    val merged = (current.data + more).distinctBy { it.id }
+                    _manhwaFeed.value = UiState.Success(merged)
+                    _manhwaPage.value = nextPage
+                    _manhwaHasMore.value = merged.size > current.data.size
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.message ?: "Unable to load more ${source.label} titles"
+                    _manhwaHasMore.value = false
+                }
         }
     }
 

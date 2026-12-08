@@ -33,7 +33,10 @@ object WebViewFetcher {
             lower.contains("<title>just a moment...</title>") ||
             lower.contains("challenge-platform/h/") ||
             lower.contains("ddos-guard") ||
-            lower.contains("checking your browser before accessing")
+            lower.contains("checking your browser before accessing") ||
+            lower.contains("browser verification") ||
+            lower.contains("challenge-assets/") ||
+            lower.contains("powblock")
     }
 
     @SuppressLint("SetJavaScriptEnabled")

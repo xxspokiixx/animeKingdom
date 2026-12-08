@@ -1,6 +1,8 @@
 package com.example.data.remote
 
+import com.example.model.AnimeCatalogFilters
 import com.example.model.AnimeDetail
+import com.example.model.AnimeFilterOption
 import com.example.model.AnimeItem
 import com.example.model.AnimeSource
 import com.example.model.EpisodeSummary
@@ -10,6 +12,101 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.jsoup.Jsoup
 import java.net.URLEncoder
+
+private const val TIO_BASE_URL = "https://tioanime.com"
+
+// /directorio renders 20 cards per page and keeps every active filter in its pagination links.
+fun parseTioCatalogHtml(
+    html: String,
+    category: String? = null,
+    genre: String? = null,
+): List<AnimeItem> {
+    val doc = Jsoup.parse(html, TIO_BASE_URL)
+    val isOva = category?.trim()?.equals("ova", ignoreCase = true) == true
+    val isAdult = genre?.trim()?.equals("ecchi", ignoreCase = true) == true
+    return doc.select("ul.animes li article.anime").mapNotNull { article ->
+        val slug = article.selectFirst("a[href]")?.attr("href").orEmpty()
+            .substringAfter("/anime/", "")
+            .trim()
+            .substringBefore("/")
+        val title = article.selectFirst("h3.title")?.text()?.trim().orEmpty()
+        if (slug.isBlank() || title.isBlank()) return@mapNotNull null
+        AnimeItem(
+            id = slug,
+            title = title,
+            coverUrl = resolveTioUrl(article.selectFirst("figure img")?.attr("src").orEmpty()),
+            source = AnimeSource.TIOANIME.name,
+            typeLabel = if (isOva) "OVA" else "Anime",
+            adultRated = isAdult,
+        )
+    }
+}
+
+// Values mirror the real /directorio selects; canonical tokens are what the UI sends back.
+fun parseTioFiltersHtml(html: String): AnimeCatalogFilters {
+    val doc = Jsoup.parse(html, TIO_BASE_URL)
+    val genres = doc.select("select#genero option[value]").mapNotNull { option ->
+        val value = option.attr("value").trim()
+        val label = option.text().trim()
+        if (value.isBlank() || label.isBlank()) null else AnimeFilterOption(value, label)
+    }.distinctBy { it.value }
+
+    val statuses = listOf("ongoing" to "1", "completed" to "2", "upcoming" to "3").mapNotNull { (token, value) ->
+        val option = doc.selectFirst("select#status option[value='$value']") ?: return@mapNotNull null
+        AnimeFilterOption(token, option.text().trim())
+    }
+
+    val sorts = doc.selectFirst("select#sort option[value='recent']")?.let { option ->
+        listOf(AnimeFilterOption("recent", option.text().trim()))
+    }.orEmpty()
+
+    val categories = mutableListOf<AnimeFilterOption>()
+    val typeSelect = doc.selectFirst("select#type")
+    if (typeSelect != null) {
+        categories += AnimeFilterOption("anime", "Anime")
+        if (typeSelect.selectFirst("option[value='2']") != null) {
+            categories += AnimeFilterOption("ova", "OVA")
+        }
+    }
+
+    return AnimeCatalogFilters(categories, genres, statuses, sorts)
+}
+
+internal fun buildTioCatalogQuery(
+    page: Int,
+    category: String?,
+    genre: String?,
+    status: String?,
+    sort: String?,
+): String {
+    val params = mutableListOf<String>()
+    if (category?.trim()?.equals("ova", ignoreCase = true) == true) {
+        params += "type%5B%5D=2"
+    }
+    if (!genre.isNullOrBlank()) {
+        params += "genero%5B%5D=" + URLEncoder.encode(genre.trim(), "UTF-8")
+    }
+    when {
+        status?.trim()?.equals("ongoing", ignoreCase = true) == true -> params += "status=1"
+        status?.trim()?.equals("completed", ignoreCase = true) == true -> params += "status=2"
+        status?.trim()?.equals("upcoming", ignoreCase = true) == true -> params += "status=3"
+    }
+    if (sort?.trim()?.equals("recent", ignoreCase = true) == true) {
+        params += "sort=recent"
+    }
+    params += "p=${if (page < 1) 1 else page}"
+    return params.joinToString("&")
+}
+
+private fun resolveTioUrl(raw: String): String {
+    val trimmed = raw.trim()
+    return when {
+        trimmed.startsWith("http") -> trimmed
+        trimmed.startsWith("//") -> "https:$trimmed"
+        trimmed.startsWith("/") -> "$TIO_BASE_URL$trimmed"
+        else -> trimmed
+    }
+}
 
 class TioAnimeScraper {
     private val baseUrl = "https://tioanime.com"
@@ -78,6 +175,22 @@ class TioAnimeScraper {
             )
         }
     }
+
+    suspend fun fetchCatalog(
+        page: Int = 1,
+        category: String? = null,
+        genre: String? = null,
+        status: String? = null,
+        sort: String? = null,
+    ): List<AnimeItem> {
+        val query = buildTioCatalogQuery(page, category, genre, status, sort)
+        val html = HttpClientProvider.fetchText("$baseUrl/directorio?$query", referer = baseUrl)
+        return parseTioCatalogHtml(html, category, genre)
+    }
+
+    suspend fun fetchFilters(): AnimeCatalogFilters = runCatching {
+        parseTioFiltersHtml(HttpClientProvider.fetchText("$baseUrl/directorio", referer = baseUrl))
+    }.getOrDefault(AnimeCatalogFilters())
 
     suspend fun fetchAnimeDetail(slug: String): AnimeDetail {
         val safeSlug = slug.trim('/')

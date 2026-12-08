@@ -57,6 +57,8 @@ object HttpClientProvider {
         }
     }
 
+    fun cookieJar(): CookieJar = webViewCookieJar
+
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .cookieJar(webViewCookieJar)

@@ -81,6 +81,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.remote.HttpClientProvider
+import com.example.ui.components.CatalogFilterPanel
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.example.ui.viewmodel.UiState
@@ -93,6 +94,12 @@ fun DiscoverAnimeScreen(
 ) {
     val strings = LocalAppStrings.current
     val selectedSource by viewModel.selectedAnimeSource.collectAsStateWithLifecycle()
+    val animeFilters by viewModel.animeFilters.collectAsStateWithLifecycle()
+    val selectedAnimeCategory by viewModel.selectedAnimeCategory.collectAsStateWithLifecycle()
+    val selectedAnimeGenre by viewModel.selectedAnimeGenre.collectAsStateWithLifecycle()
+    val selectedAnimeStatus by viewModel.selectedAnimeStatus.collectAsStateWithLifecycle()
+    val selectedAnimeSort by viewModel.selectedAnimeSort.collectAsStateWithLifecycle()
+    val animeHasMore by viewModel.animeHasMore.collectAsStateWithLifecycle()
     val animeFeed by viewModel.animeFeed.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val netStatus by viewModel.networkStatus.collectAsStateWithLifecycle()
@@ -267,6 +274,21 @@ fun DiscoverAnimeScreen(
                         .fillMaxWidth()
                         .testTag("anime_search_input"),
                 )
+
+                CatalogFilterPanel(
+                    categories = animeFilters.categories,
+                    genres = animeFilters.genres,
+                    statuses = animeFilters.statuses,
+                    sorts = animeFilters.sorts,
+                    selectedCategory = selectedAnimeCategory,
+                    selectedGenre = selectedAnimeGenre,
+                    selectedStatus = selectedAnimeStatus,
+                    selectedSort = selectedAnimeSort,
+                    onCategoryChange = { viewModel.selectAnimeCategory(it) },
+                    onGenreChange = { viewModel.selectAnimeGenre(it) },
+                    onStatusChange = { viewModel.selectAnimeStatus(it) },
+                    onSortChange = { viewModel.selectAnimeSort(it) },
+                )
             }
         }
 
@@ -368,6 +390,23 @@ fun DiscoverAnimeScreen(
                                 )
                             },
                         )
+                    }
+                    if (animeHasMore) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Button(
+                                    onClick = { viewModel.loadMoreAnime() },
+                                    modifier = Modifier.testTag("anime_load_more"),
+                                ) {
+                                    Text("Load more")
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -1,6 +1,9 @@
 package com.example.ui.player
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.util.TypedValue
@@ -78,6 +81,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -106,6 +112,36 @@ enum class PlayerEngineMode {
     MPVRX,
     EXOPLAYER,
     WEB_EMBED,
+}
+
+@Composable
+internal fun PlayerFullscreenEffect(enabled: Boolean) {
+    val context = LocalContext.current
+    DisposableEffect(enabled, context) {
+        val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>()
+            .firstOrNull()
+        if (activity == null) {
+            onDispose { }
+        } else {
+            val originalOrientation = activity.requestedOrientation
+            val window = activity.window
+            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+            if (enabled) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+                insetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
+            onDispose {
+                activity.requestedOrientation = originalOrientation
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 }
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -144,6 +180,7 @@ fun AnimePlayerScreen(
     var playbackSpeed by remember(prefs.playbackSpeed) { mutableFloatStateOf(prefs.playbackSpeed.toFloat()) }
     var subtitleLang by remember(prefs.defaultSubtitleLang) { mutableStateOf(prefs.defaultSubtitleLang) }
     var subtitleScale by remember(prefs.subtitleFontScale) { mutableFloatStateOf(prefs.subtitleFontScale.toFloat()) }
+    var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
 
     val watchlistDocId = remember(animeId, sourceName) {
         "ANIME_${sourceName}_$animeId".replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
@@ -396,63 +433,68 @@ fun AnimePlayerScreen(
         }
     }
 
+    PlayerFullscreenEffect(isFullscreen)
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = animeTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "${source.label} · Episode $episodeNumber",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("player_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (localEpisode != null) {
-                        AssistChip(
-                            onClick = {},
-                            label = { Text("OFFLINE") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.CloudOff,
-                                    contentDescription = "Playing from offline vault",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
+            if (!isFullscreen) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = animeTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "${source.label} · Episode $episodeNumber",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("player_back_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    actions = {
+                        if (localEpisode != null) {
+                            AssistChip(
+                                onClick = {},
+                                label = { Text("OFFLINE") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.CloudOff,
+                                        contentDescription = "Playing from offline vault",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
+                )
+            }
         }
     ) { padding ->
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .then(if (isFullscreen) Modifier else Modifier.padding(padding))
+                .then(if (isFullscreen) Modifier else Modifier.verticalScroll(scrollState)),
         ) {
             // Video Viewport (with D-Pad support for TV / Remote controls)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .then(if (isFullscreen) Modifier.fillMaxSize() else Modifier.aspectRatio(16f / 9f))
                     .background(MaterialTheme.colorScheme.surface)
                     .focusable()
                     .onPreviewKeyEvent { event ->
@@ -598,12 +640,27 @@ fun AnimePlayerScreen(
                         )
                     }
                 }
+
+                Button(
+                    onClick = { isFullscreen = !isFullscreen },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp)
+                        .testTag("player_fullscreen_toggle"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Text(if (isFullscreen) "Exit fullscreen" else "Fullscreen")
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+            if (!isFullscreen) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Player Engine & Anime4K Quality Filters (mpvRx)
@@ -914,6 +971,7 @@ fun AnimePlayerScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

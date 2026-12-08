@@ -31,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -61,6 +63,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,6 +92,7 @@ import com.example.model.MediaType
 import com.example.model.ReaderDirection
 import com.example.model.VideoServerOption
 import com.example.model.WatchStatus
+import com.example.ui.player.PlayerFullscreenEffect
 import com.example.ui.player.SandboxedStreamWebView
 import com.example.ui.screens.ParentalPinDialog
 import com.example.ui.theme.CyberCyan
@@ -331,7 +335,7 @@ fun TvManhwaDetailScreen(
                                             viewModel.addOrUpdateWatchlist(
                                                 mediaId = detail.id,
                                                 mediaType = MediaType.MANHWA,
-                                                source = AnimeSource.MANGADEX.name,
+                                                source = AnimeSource.fromManhwaId(detail.id).name,
                                                 title = detail.title,
                                                 coverUrl = detail.coverUrl,
                                                 status = WatchStatus.READING,
@@ -400,6 +404,7 @@ fun TvAnimePlayerScreen(
     var activeEngine by remember(episodeSlug) { mutableStateOf(com.example.ui.player.PlayerEngineMode.MPVRX) }
     var filterConfig by remember { mutableStateOf(com.example.ui.player.Anime4KFilterConfig()) }
     var showOverlay by remember(episodeSlug) { mutableStateOf(true) }
+    var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
     var exoIsPlaying by remember { mutableStateOf(true) }
     var exoPositionMs by remember { mutableLongStateOf(0L) }
     var exoDurationMs by remember { mutableLongStateOf(0L) }
@@ -588,6 +593,8 @@ fun TvAnimePlayerScreen(
         }
     }
 
+    PlayerFullscreenEffect(isFullscreen)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -686,7 +693,7 @@ fun TvAnimePlayerScreen(
             }
         }
 
-        if (showOverlay) {
+        if (showOverlay && !isFullscreen) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -726,6 +733,16 @@ fun TvAnimePlayerScreen(
                                     activeEngine = com.example.ui.player.PlayerEngineMode.EXOPLAYER
                                 }
                             },
+                        )
+                        TvActionSurface(
+                            label = "Fullscreen",
+                            icon = Icons.Filled.Fullscreen,
+                            accent = CyberCyan,
+                            onClick = {
+                                isFullscreen = true
+                                showOverlay = false
+                            },
+                            modifier = Modifier.testTag("tv_player_fullscreen_toggle"),
                         )
                         TvActionSurface(label = "Back", icon = Icons.AutoMirrored.Filled.ArrowBack, accent = ElevatedSlate, onClick = onBack)
                     }
@@ -886,6 +903,22 @@ fun TvAnimePlayerScreen(
                     }
                 }
             }
+        }
+
+        if (isFullscreen) {
+            TvActionSurface(
+                label = "Exit fullscreen",
+                icon = Icons.Filled.FullscreenExit,
+                accent = CyberCyan,
+                onClick = {
+                    isFullscreen = false
+                    showOverlay = true
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(28.dp)
+                    .testTag("tv_player_fullscreen_toggle"),
+            )
         }
     }
 }

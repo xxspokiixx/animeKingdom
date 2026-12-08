@@ -21,11 +21,19 @@ enum class AnimeSource(val label: String, val baseUrl: String) {
     TIOANIME("TioAnime", "https://tioanime.com"),
     JKANIME("JKAnime", "https://jkanime.net"),
     MANGADEX("MangaDex", "https://api.mangadex.org"),
+    MANHWAWEB("ManhwaWeb", "https://manhwaweb.com"),
+    LECTORMANGAS("LectorMangas", "https://lector-mangas.lat"),
+    KYUDENZONE("Kyudenzone", "https://kyudenzone.com"),
     LOCAL("Offline Vault", "");
 
     companion object {
         fun fromRaw(raw: String): AnimeSource =
             entries.firstOrNull { it.name == raw } ?: ANIMEFLV
+
+        fun fromManhwaId(raw: String): AnimeSource =
+            entries.firstOrNull { raw.startsWith("${it.name}|") } ?: MANGADEX
+
+        val manhwaSources = listOf(MANGADEX, MANHWAWEB, LECTORMANGAS, KYUDENZONE)
     }
 }
 

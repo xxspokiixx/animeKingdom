@@ -397,7 +397,7 @@ fun ManhwaDetailScreen(
                                                 viewModel.addOrUpdateWatchlist(
                                                     mediaId = detail.id,
                                                     mediaType = MediaType.MANHWA,
-                                                    source = AnimeSource.MANGADEX.name,
+                                                    source = AnimeSource.fromManhwaId(detail.id).name,
                                                     title = detail.title,
                                                     coverUrl = detail.coverUrl,
                                                     status = WatchStatus.READING,

@@ -296,6 +296,31 @@ test("WatchlistItem: JKANIME source accepted", async () => {
   );
 });
 
+test("WatchlistItem: new manhwa sources accepted", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 5000);
+  for (const source of ["MANHWAWEB", "LECTORMANGAS", "KYUDENZONE"]) {
+    await assertSucceeds(
+      aliceDb.collection("users").doc(ALICE_UID).collection("watchlist").doc(`MANHWA_${source}_sample`).set({
+        userId: ALICE_UID,
+        mediaId: "sample",
+        mediaType: "MANHWA",
+        source,
+        title: "Sample",
+        status: "READING",
+        progress: 0,
+        totalCount: 1,
+        latestKnownCount: 1,
+        playbackPositionMs: 0,
+        adultRated: false,
+        notifyNewReleases: true,
+        createdAt: created,
+        updatedAt: created,
+      })
+    );
+  }
+});
+
 test("AppNotification: create, mark read, list, and cross-user isolation", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();

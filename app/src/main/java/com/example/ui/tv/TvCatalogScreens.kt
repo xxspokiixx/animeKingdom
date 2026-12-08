@@ -60,8 +60,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import com.example.model.AnimeFilterOption
 import com.example.model.AnimeSource
 import com.example.model.AppLanguage
+import com.example.ui.components.TvCatalogFilterPanel
 import com.example.model.MediaType
 import com.example.ui.screens.CloudflareVerificationDialog
 import com.example.ui.theme.CyberCyan
@@ -84,6 +86,12 @@ fun TvAnimeCatalogScreen(
 ) {
     val strings = LocalAppStrings.current
     val selectedSource by viewModel.selectedAnimeSource.collectAsStateWithLifecycle()
+    val animeFilters by viewModel.animeFilters.collectAsStateWithLifecycle()
+    val selectedAnimeCategory by viewModel.selectedAnimeCategory.collectAsStateWithLifecycle()
+    val selectedAnimeGenre by viewModel.selectedAnimeGenre.collectAsStateWithLifecycle()
+    val selectedAnimeStatus by viewModel.selectedAnimeStatus.collectAsStateWithLifecycle()
+    val selectedAnimeSort by viewModel.selectedAnimeSort.collectAsStateWithLifecycle()
+    val animeHasMore by viewModel.animeHasMore.collectAsStateWithLifecycle()
     val animeFeed by viewModel.animeFeed.collectAsStateWithLifecycle()
     val netStatus by viewModel.networkStatus.collectAsStateWithLifecycle()
     val isOffline by viewModel.isEffectiveOffline.collectAsStateWithLifecycle()
@@ -155,6 +163,25 @@ fun TvAnimeCatalogScreen(
                         color = if (isOffline) ElectricCrimson else CyberCyan,
                     )
                 }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvCatalogFilterPanel(
+                    categories = animeFilters.categories,
+                    genres = animeFilters.genres,
+                    statuses = animeFilters.statuses,
+                    sorts = animeFilters.sorts,
+                    selectedCategory = selectedAnimeCategory,
+                    selectedGenre = selectedAnimeGenre,
+                    selectedStatus = selectedAnimeStatus,
+                    selectedSort = selectedAnimeSort,
+                    onCategoryChange = { viewModel.selectAnimeCategory(it) },
+                    onGenreChange = { viewModel.selectAnimeGenre(it) },
+                    onStatusChange = { viewModel.selectAnimeStatus(it) },
+                    onSortChange = { viewModel.selectAnimeSort(it) },
+                )
             }
         }
 
@@ -298,6 +325,17 @@ fun TvAnimeCatalogScreen(
                             }
                         }
                     }
+                    if (animeHasMore) {
+                        item {
+                            TvActionSurface(
+                                label = "Load more",
+                                icon = Icons.Filled.Refresh,
+                                accent = CyberCyan,
+                                onClick = { viewModel.loadMoreAnime() },
+                                modifier = Modifier.testTag("tv_anime_load_more"),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -328,6 +366,10 @@ fun TvManhwaCatalogScreen(
 ) {
     val strings = LocalAppStrings.current
     val manhwaFeed by viewModel.manhwaFeed.collectAsStateWithLifecycle()
+    val manhwaHasMore by viewModel.manhwaHasMore.collectAsStateWithLifecycle()
+    val manhwaSections by viewModel.manhwaSections.collectAsStateWithLifecycle()
+    val selectedManhwaCategory by viewModel.selectedManhwaCategory.collectAsStateWithLifecycle()
+    val selectedManhwaSource by viewModel.selectedManhwaSource.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
 
     LazyColumn(
@@ -349,7 +391,7 @@ fun TvManhwaCatalogScreen(
                     TvSearchInput(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = strings.searchManhwaHint,
+                        placeholder = "Search ${selectedManhwaSource.label}...",
                         onSearch = { viewModel.refreshManhwaFeed(searchQuery) },
                         modifier = Modifier.width(260.dp),
                     )
@@ -361,6 +403,36 @@ fun TvManhwaCatalogScreen(
                     )
                 }
             }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AnimeSource.manhwaSources.forEach { source ->
+                    TvPillButton(
+                        label = source.label,
+                        selected = selectedManhwaSource == source,
+                        onClick = { viewModel.selectManhwaSource(source) },
+                        modifier = Modifier.testTag("tv_manhwa_source_${source.name}"),
+                    )
+                }
+            }
+        }
+
+        item {
+            TvCatalogFilterPanel(
+                categories = manhwaSections.map { AnimeFilterOption(it.second, it.first) },
+                genres = emptyList(),
+                statuses = emptyList(),
+                sorts = emptyList(),
+                selectedCategory = selectedManhwaCategory,
+                selectedGenre = "",
+                selectedStatus = "",
+                selectedSort = "",
+                onCategoryChange = { viewModel.selectManhwaCategory(it) },
+                onGenreChange = {},
+                onStatusChange = {},
+                onSortChange = {},
+            )
         }
 
         when (val state = manhwaFeed) {
@@ -392,6 +464,17 @@ fun TvManhwaCatalogScreen(
                         repeat(4 - rowItems.size) {
                             Spacer(Modifier.weight(1f))
                         }
+                    }
+                }
+                if (manhwaHasMore) {
+                    item {
+                        TvActionSurface(
+                            label = "Load more",
+                            icon = Icons.Filled.Refresh,
+                            accent = CyberCyan,
+                            onClick = { viewModel.loadMoreManhwa() },
+                            modifier = Modifier.testTag("tv_manhwa_load_more"),
+                        )
                     }
                 }
             }

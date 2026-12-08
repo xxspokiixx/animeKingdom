@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.BuildConfig
 import com.example.data.firebase.CloudSyncRepository
 import com.example.data.local.AppDatabase
 import com.example.data.local.LanguageStore
@@ -71,7 +72,7 @@ fun AppContent() {
     val languageStore = remember(context) { LanguageStore(context.applicationContext) }
     val localLanguage by languageStore.languageFlow.collectAsStateWithLifecycle(initialValue = AppLanguage.EN)
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var currentUser by remember { mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull()) }
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
@@ -80,8 +81,11 @@ fun AppContent() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
+    // Debug-only guest session so catalogs, reader and players can be exercised on a device
+    // without a real Firebase project or Google account; release builds keep the sign-in gate.
+    val guestUid = if (BuildConfig.DEBUG) "debug-guest" else null
     val user = currentUser
-    if (user == null) {
+    if (user == null && guestUid == null) {
         CompositionLocalProvider(LocalAppStrings provides stringsFor(localLanguage)) {
             AuthScreen(
                 currentLanguage = localLanguage,
@@ -92,7 +96,7 @@ fun AppContent() {
             )
         }
     } else {
-        val uid = user.uid
+        val uid = user?.uid ?: guestUid!!
         key(uid) {
             val kuroViewModel: KuroStreamViewModel = viewModel(
                 key = uid,
@@ -104,7 +108,10 @@ fun AppContent() {
                         val databaseId = app.getString(R.string.firestore_database_id)
                         val firestore = FirebaseFirestore.getInstance(databaseId)
                         val db = AppDatabase.getInstance(app)
-                        val cloudRepo = CloudSyncRepository(firestore)
+                        val cloudRepo = CloudSyncRepository(
+                            firestore,
+                            guestUserId = if (user == null) guestUid else null,
+                        )
                         val mediaRepo = MediaRepository(db.catalogCacheDao())
                         val downloadManager = OfflineDownloadManager(
                             context = app,

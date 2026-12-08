@@ -1,0 +1,81 @@
+# KuroStream
+
+Dark-mode anime and manhwa hub for **Android and Android TV** (Jetpack Compose, Kotlin, API 24+).
+
+[![Built with Gentle-AI](https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/docs/assets/brand/built-with-gentle-ai.png)](https://github.com/Gentleman-Programming/gentle-ai)
+
+## Features
+
+### Catalogs
+
+| Media | Sources |
+| --- | --- |
+| Anime | AnimeFLV · TioAnime · JKAnime |
+| Manhwa | MangaDex · ManhwaWeb · LectorMangas · Kyudenzone |
+
+- Server-side **pagination** ("Load more") on every catalog.
+- **Collapsible filter panel**: category, genre, status and sort as dropdowns (phone) or grouped pills (TV). Only the groups a source actually supports are shown.
+- Source-aware search with server-side filtering and a clear-search control.
+- Detail pages with synopsis, genres, episode/chapter lists and cover art.
+
+### Playback
+
+- **Three engines**: `mpvRx` (libmpv), `ExoPlayer` (Media3) and `Web Embed` (sandboxed WebView), with automatic fallback.
+- **Anime4K GLSL filters** on mpvRx: 8 modes, 3 quality levels, darken/thin/deblur toggles, 23 bundled shaders.
+- **Fullscreen toggle** on all three engines, on phone and TV, restoring orientation and system bars on exit.
+- Playback speed, subtitle language/size and embedded-caption styling.
+
+### Reading
+
+- Vertical and paged manhwa reader with zoom, chapter navigation and offline downloads.
+- Host-aware image headers: the app sends a Referer only to the hosts that require it, so other CDNs keep working.
+
+### Library, sync and security
+
+- Cross-device watchlist, preferences and notifications through Firebase Auth/Firestore.
+- Offline vault with downloaded episodes/chapters and network-aware fallback to cached catalogs.
+- Biometric unlock, parental controls with PIN, mature-content filtering and account-activity notifications.
+- English and Spanish UI; phone navigation bar/rail and Android TV Leanback navigation drawer share routes.
+
+## Build
+
+Use **JDK 21** (Gradle 9.3.1, AGP 9.1.1):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.12.1"
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
+
+A local `google-services.json` and `debug.keystore` are required to build. Debug builds include a
+`BuildConfig.DEBUG`-gated guest session so catalogs and players can be exercised without a Google
+sign-in; release builds keep the normal sign-in gate.
+
+Release builds use R8 minification, resource shrinking, English/Spanish-only resources and ABI-split
+APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, plus universal):
+
+```powershell
+$env:KEYSTORE_PATH = "...\release.jks"
+$env:STORE_PASSWORD = "..."
+$env:KEY_PASSWORD = "..."
+$env:KEY_ALIAS = "upload"
+.\gradlew.bat :app:assembleRelease
+```
+
+## Tests and device verification
+
+`:app:testDebugUnitTest` runs 49 JVM tests covering source parsers, pagination URLs, filter mapping,
+challenge detection and the shared source contract. Functional verification is performed on a
+connected ADB device with `uiautomator dump` and screenshots.
+
+## Releases
+
+Every push to `main` runs `.github/workflows/release.yml`, which computes the next version from the
+latest `v*` tag (first release: **v0.1**, later ones bump the patch), builds signed APKs, and uploads
+them as assets on a new GitHub Release. The required repository secrets are `KEYSTORE_BASE64`,
+`STORE_PASSWORD` and `KEY_PASSWORD`.
+
+## Notes
+
+Third-party catalog endpoints can change without notice; scrapers are isolated per source in
+`app/src/main/java/com/example/data/remote/`. The development feature log lives in
+`odd/tasks/manhwa-sources.md`.
