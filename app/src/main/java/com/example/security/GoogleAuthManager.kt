@@ -81,6 +81,10 @@ object GoogleAuthManager {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
             return
         }
+        if (clientId.contains("localdev", ignoreCase = true) || clientId.startsWith("000000000000")) {
+            onAuthError("Firebase is using a placeholder config. Add the real google-services.json to enable Google sign-in.")
+            return
+        }
         val activity = context as? Activity
         if (activity == null) {
             onAuthError("Activity context required for Google Sign-In")
@@ -103,7 +107,12 @@ object GoogleAuthManager {
                 }
             } catch (e: GetCredentialCancellationException) {
                 Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-                onAuthCancelled()
+                val detail = e.message.orEmpty()
+                if (detail.contains("reauth", ignoreCase = true) || detail.contains("failed", ignoreCase = true)) {
+                    onAuthError("Google sign-in failed: $detail")
+                } else {
+                    onAuthCancelled()
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Google Sign-In failed", e)
                 onAuthError(e.localizedMessage ?: "Google Sign-In failed")
