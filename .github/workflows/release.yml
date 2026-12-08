@@ -61,6 +61,37 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/release.jks
           chmod 600 app/release.jks
 
+      - name: Provide placeholder google-services.json
+        shell: bash
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "kurostream-local-dev",
+              "storage_bucket": "kurostream-local-dev.appspot.com",
+              "firebase_url": "https://kurostream-local-dev-default-rtdb.firebaseio.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": { "package_name": "com.aistudio.kurostream.mwxkqt" }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "000000000000-kurostreamlocaldev.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [ { "current_key": "LOCAL_DEV_PLACEHOLDER_NOT_A_REAL_KEY" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+
       - name: Grant Gradle wrapper execute permission
         run: chmod +x ./gradlew
 
