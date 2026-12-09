@@ -3,6 +3,7 @@ package com.example.data.remote
 import com.example.BuildConfig
 import com.example.model.AnimeCatalogFilters
 import com.example.model.AnimeDetail
+import com.example.model.AnimeFilterOption
 import com.example.model.AnimeItem
 import com.example.model.AnimeSource
 import com.example.model.EpisodeSummary
@@ -52,15 +53,16 @@ class XtreamClient {
     ): List<AnimeItem> {
         requireConfig()
         val categories = fetchCategories()
-        val live = parseStreamItems(
-            fetchArray("get_live_streams"), categories, STREAM_LIVE, category,
-        )
-        val movies = parseStreamItems(
-            fetchArray("get_vod_streams"), categories, STREAM_VOD, category,
-        )
-        val series = parseStreamItems(
-            fetchArray("get_series"), categories, STREAM_SERIES, category,
-        )
+        val kind = kindForCategory(category)
+        val live = if (kind == null || kind == STREAM_LIVE) {
+            parseStreamItems(fetchArray("get_live_streams"), categories, STREAM_LIVE)
+        } else emptyList()
+        val movies = if (kind == null || kind == STREAM_VOD) {
+            parseStreamItems(fetchArray("get_vod_streams"), categories, STREAM_VOD)
+        } else emptyList()
+        val series = if (kind == null || kind == STREAM_SERIES) {
+            parseStreamItems(fetchArray("get_series"), categories, STREAM_SERIES)
+        } else emptyList()
         return (live + movies + series).let { items ->
             if (genre.isNullOrBlank()) items else items.filter {
                 it.title.contains(genre, ignoreCase = true)
@@ -74,7 +76,16 @@ class XtreamClient {
             .filter { it.title.contains(query.trim(), ignoreCase = true) }
     }
 
-    fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters()
+    fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters(
+        categories = listOf("Live", "Movies", "Series").map { AnimeFilterOption(it, it) },
+    )
+
+    internal fun kindForCategory(value: String?): String? = when (value?.trim()?.lowercase()) {
+        "live" -> STREAM_LIVE
+        "movies", "movie" -> STREAM_VOD
+        "series" -> STREAM_SERIES
+        else -> null
+    }
 
     suspend fun fetchDetail(slug: String): AnimeDetail {
         requireConfig()

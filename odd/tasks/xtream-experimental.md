@@ -6,10 +6,13 @@ Objective: add an optional "Experimental" anime source backed by the user's Xtre
 
 S1. User request (verbatim): "tengo un xtream code (user, pass, url) y contiene canales en vivo, peliculas y series, en los 3 hay cosas de anime, podriamos extraerlos en una categoria 'experimental'?" Acceptance: an EXPERIMENTAL source lists anime-looking live channels, movies and series from the Xtream account, opens their detail, and plays their direct stream URLs.
 
+S3. User request (verbatim): "en experimental separalo en 3 subcategorias, live, movies y series". Acceptance: the Experimental source exposes three selectable subcategories and each shows only that content type on phone and TV.
+
 S2. User decision (verbatim answer to the credentials question): "Solo en mi build local". Acceptance: URL/user/password are read from `local.properties` into `BuildConfig` fields with empty defaults; the published CI release contains no credentials; nothing secret is committed. The Experimental chip is shown only when all three values are present.
 
 ## Tasks
 
+T5 [S3] route: inline | status: done | commit: pending | Live/Movies/Series subcategories through the existing category filter panel.
 T1 [S1,S2] route: inline | status: done | commit: e686754 | Enum entry, BuildConfig fields, credential gating in phone and TV source chips.
 T2 [S1] route: inline | status: done | commit: e686754 | `XtreamClient` with catalog/detail/server mapping and anime heuristics.
 T3 [S1] route: inline | status: done | commit: e686754 | `MediaRepository` dispatch for the new source.
@@ -22,6 +25,8 @@ L1. User request (verbatim): "tengo un xtream code (user, pass, url) y contiene 
 L2. User chose "Solo en mi build local" for credential handling. Decision: `local.properties` keys `xtream.url`, `xtream.user`, `xtream.password` become `BuildConfig.XTREAM_URL/USER/PASSWORD`, defaulting to empty strings so CI releases ship no credentials. `local.properties` is already gitignored.
 
 L3. Integration map from exploration: add `AnimeSource.EXPERIMENTAL`; phone chips in `DiscoverAnimeScreen.kt:232-247` and TV chips in `TvCatalogScreens.kt:116-127`; five `when` blocks in `MediaRepository.kt:68-121` currently fall back to AnimeFLV and need explicit branches; `VideoServerOption.directStreamUrl` is sufficient for MPVRX/ExoPlayer playback; `android:usesCleartextTraffic="true"` already permits http Xtream URLs.
+
+L11. Subcategory verification (2026-12-09, R52RC08JS2E): 65/65 tests, assembleDebug green, APK reinstalled. The Filters panel exposes Category = All/Live/Movies/Series. Selecting Movies showed only Movie cards (Xana y el secreto del tiempo, Mi vecino Totoro, etc.); selecting Series showed only Series cards and a series detail with three named episodes. Combined with L10, live playback is confirmed working.
 
 L10. Retest after the live-id fix (2026-12-09, R52RC08JS2E): 64/64 tests and assembleDebug green; APK reinstalled. The Experimental chip, catalog, detail and episode all loaded, and mpv logged `playback restart complete ... audio=playing, video=playing` with no HTTP 404. A screenshot shows live video on screen. Credentials remain only in the local gitignored `local.properties`.
 
