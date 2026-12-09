@@ -26,6 +26,8 @@ L2. User chose "Solo en mi build local" for credential handling. Decision: `loca
 
 L3. Integration map from exploration: add `AnimeSource.EXPERIMENTAL`; phone chips in `DiscoverAnimeScreen.kt:232-247` and TV chips in `TvCatalogScreens.kt:116-127`; five `when` blocks in `MediaRepository.kt:68-121` currently fall back to AnimeFLV and need explicit branches; `VideoServerOption.directStreamUrl` is sufficient for MPVRX/ExoPlayer playback; `android:usesCleartextTraffic="true"` already permits http Xtream URLs.
 
+L14. Delivery: PR #6 merged as `c09cf52`. The first workflow attempt failed transiently at `:app:packageDebug`; a rerun published `v0.1.10` with six APKs and the API reports that tag. Verified no credentials in the pushed diff.
+
 L13. Tab verification (2026-12-09, R52RC08JS2E): 65/65 tests, assembleDebug green, APK reinstalled. On selecting EXPERIMENTAL the Live/Movies/Series tabs appear, the filter panel is gone, and only Live cards load by default. The Movies tab loaded movie cards; the Series tab loaded series cards. Live playback was already confirmed in L10.
 
 L12. Tab redesign: the Category filter options were removed for Xtream; `selectAnimeSource` now sets `Live` as the default category for EXPERIMENTAL, and phone/TV catalogs render Live/Movies/Series tabs wired to `selectAnimeCategory`. Only the selected kind is fetched, so the first load no longer requests all three sections.
