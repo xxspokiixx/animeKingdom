@@ -81,9 +81,9 @@ T13 [S14,S15] route: inline | status: done | commit: - | Build, 49 unit tests, A
 T15 [S18] route: delegated (worker) | status: done | commit: 6ac5cff | Tie player overlays to controls visibility.
 T16 [S19] route: delegated (worker) | status: done | commit: 6ac5cff | In-app GitHub update check and install (works after repo made public).
 T17 [S20,S21] route: inline | status: done | commit: 6ac5cff | Fix MangaDex first-load challenge and chapter extraction.
-T21 [S25] route: delegated (worker) | status: done | commit: pending | Phone player Back-to-hide / Back-to-exit and fullscreen button gating.
-T22 [S26] route: delegated (worker) | status: done | commit: pending | MangaDex deterministic chapter order and non-empty page loading.
-T23 [S25,S27] route: inline | status: done | commit: pending | TV player Back behavior and short D-pad scroll in both manhwa readers.
+T21 [S25] route: delegated (worker) | status: done | commit: ac91433 | Phone player Back-to-hide / Back-to-exit and fullscreen button gating.
+T22 [S26] route: delegated (worker) | status: done | commit: ac91433 | MangaDex deterministic chapter order and non-empty page loading.
+T23 [S25,S27] route: inline | status: done | commit: ac91433 | TV player Back behavior and short D-pad scroll in both manhwa readers.
 T18 [S22] route: delegated (worker) | status: done | commit: 4c219ec | Android TV player D-pad navigation and controls.
 T19 [S23] route: delegated (worker) | status: done | commit: 4c219ec | Android TV manhwa reader navigation/scroll (shared + TV-specific reader).
 T20 [S24] route: inline | status: done | commit: 4c219ec | Anime detail cover image in chapter list.
@@ -181,6 +181,8 @@ L20. Final UI state: added `app/src/main/java/com/example/ui/components/CatalogF
 L22. RESOLVED: the user registered `6c7698a414bbdf6cb647875f83640270d76d945d` in Firebase and supplied the regenerated `google-services.json` (two type-1 OAuth clients: the CI fingerprint and the original `e8a5b330...`, plus the type-3 web client). With the previously installed v0.1.4 APK, selecting `xxspokiixx@gmail.com` now succeeds: the app navigates into the catalog and logcat shows `D/FirebaseAuth: Notifying auth state listeners about user (yRSliEtDtfSTb37HMpAH83eyCJi2)`. A benign `E/Auth: Google Sign-In failed / coroutine scope left the composition` comes from the stale `attemptAutoSignIn` scope while AuthScreen is leaving. The updated config is installed at `app/google-services.json` and refreshed in the `GOOGLE_SERVICES_BASE64` GitHub secret; `:app:testDebugUnitTest :app:assembleDebug` stays green (49/49). README now documents the registered fingerprints. Release trigger is now PR-merge-only; this docs commit does not create an APK.
 
 L21. Google sign-in failure (user report): "no puedo iniciar sesion en google , me aparece las cuentas de mi tablet pero al seleccionarlas no pasa nada". Device logcat showed `W/Auth: Google Sign-In flow cancelled or dismissed: [16] Account reauth failed.` and the app swallowed it via `onAuthCancelled()` so no message appeared. Root cause: `app/google-services.json` is a local placeholder (`000000000000-...`, project `kurostream-local-dev`, key `LOCAL_DEV_PLACEHOLDER_NOT_A_REAL_KEY`), so the OAuth web client ID and Firebase project are fake; a real config is required. Fix applied: `GoogleAuthManager.onGoogleSignInClicked` now rejects the placeholder client ID with an explicit error and surfaces reauth failures through `onAuthError`; the AuthScreen already renders `errorMessage`. Verified on the release APK on `R52RC08JS2E`: tapping "Sign in with Google" now shows "Firebase is using a placeholder config. Add the real google-services.json to enable Google sign-in." Remaining blocker: the user must supply the real `google-services.json` for `com.aistudio.kurostream.mwxkqt`.
+
+L31. Delivery (2026-12-09): PR #3 merged as `321f7db`; workflow `48348984268` completed successfully and published `v0.1.7` with six APKs. The unauthenticated GitHub API reports `tag_name: v0.1.7`, so the in-app checker will offer this build. Device verification remains the user's next step.
 
 L30. Native review assessment on commit `0b8e093` with `--base-ref 68dcd14`: `risk: medium` (`executable_change` in `HttpClientProvider.kt`), `review_due: false` (`under_budget`). No native review lifecycle started.
 
