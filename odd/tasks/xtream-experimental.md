@@ -10,10 +10,10 @@ S2. User decision (verbatim answer to the credentials question): "Solo en mi bui
 
 ## Tasks
 
-T1 [S1,S2] route: inline | status: done | commit: pending | Enum entry, BuildConfig fields, credential gating in phone and TV source chips.
-T2 [S1] route: inline | status: done | commit: pending | `XtreamClient` with catalog/detail/server mapping and anime heuristics.
-T3 [S1] route: inline | status: done | commit: pending | `MediaRepository` dispatch for the new source.
-T4 [S1,S2] route: inline | status: done | commit: pending | Local JUnit tests, README note, build and verification.
+T1 [S1,S2] route: inline | status: done | commit: e686754 | Enum entry, BuildConfig fields, credential gating in phone and TV source chips.
+T2 [S1] route: inline | status: done | commit: e686754 | `XtreamClient` with catalog/detail/server mapping and anime heuristics.
+T3 [S1] route: inline | status: done | commit: e686754 | `MediaRepository` dispatch for the new source.
+T4 [S1,S2] route: inline | status: done | commit: e686754 | Local JUnit tests, README note, build and verification.
 
 ## Log
 
@@ -22,6 +22,8 @@ L1. User request (verbatim): "tengo un xtream code (user, pass, url) y contiene 
 L2. User chose "Solo en mi build local" for credential handling. Decision: `local.properties` keys `xtream.url`, `xtream.user`, `xtream.password` become `BuildConfig.XTREAM_URL/USER/PASSWORD`, defaulting to empty strings so CI releases ship no credentials. `local.properties` is already gitignored.
 
 L3. Integration map from exploration: add `AnimeSource.EXPERIMENTAL`; phone chips in `DiscoverAnimeScreen.kt:232-247` and TV chips in `TvCatalogScreens.kt:116-127`; five `when` blocks in `MediaRepository.kt:68-121` currently fall back to AnimeFLV and need explicit branches; `VideoServerOption.directStreamUrl` is sufficient for MPVRX/ExoPlayer playback; `android:usesCleartextTraffic="true"` already permits http Xtream URLs.
+
+L8. Delivery: PR #5 merged as `2264a4b`; workflow `48381940145` published `v0.1.9` with six APKs. Verified `git diff 61994eb..HEAD` contains zero occurrences of the supplied credentials and `local.properties` is untracked/ignored. Published APKs have empty Xtream BuildConfig fields, so the EXPERIMENTAL chip only appears in a local build whose `local.properties` carries the three keys.
 
 L7. Live account verification (2026-12-09): the user supplied credentials for a temporary local `local.properties` (gitignored, never committed). A temporary JUnit smoke test called the real `XtreamClient` and found 328 anime-filtered entries: 17 live, 109 movies, 202 series; the first detail resolved to a real episode and a stream URL on the provider host. A direct curl request to that live stream returned HTTP 200 `video/mp2t` after one redirect. The temporary test file was deleted; only the six offline tests remain. Credentials remain only in the local gitignored file; CI builds still compile empty `BuildConfig` fields.
 
