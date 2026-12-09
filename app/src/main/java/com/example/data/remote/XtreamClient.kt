@@ -209,7 +209,14 @@ class XtreamClient {
         val root = base.trim().trimEnd('/')
         val credentials = "${encode(user)}/${encode(password)}"
         return when (parts[1]) {
-            STREAM_LIVE -> "$root/live/$credentials/${parts[2]}.ts"
+            STREAM_LIVE -> {
+                // Some providers publish duplicated live ids like "203934-1" whose
+                // "-1" variant returns 404; the base id is the playable stream.
+                val streamId = parts[2].let {
+                    if (it.matches(Regex("\\d+-\\d+"))) it.substringBefore('-') else it
+                }
+                "$root/live/$credentials/$streamId.ts"
+            }
             STREAM_VOD -> if (parts.size >= 4) {
                 "$root/movie/$credentials/${parts[2]}.${safeExtension(parts[3])}"
             } else null

@@ -90,6 +90,10 @@ class XtreamClientTest {
             "http://provider.example:8080/series/user/pass/77/1/2.mkv",
             client.buildStreamUrl(base, "user", "pass", "xtream|series|77|1|2|mkv"),
         )
+        assertEquals(
+            "http://provider.example:8080/live/user/pass/203934.ts",
+            client.buildStreamUrl(base, "user", "pass", "xtream|live|203934-1"),
+        )
         assertNull(client.buildStreamUrl(base, "user", "pass", "animeflv|episode|1"))
     }
 }
