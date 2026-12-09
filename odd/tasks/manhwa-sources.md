@@ -41,6 +41,12 @@ S15. Pagination for the three anime catalogs: "solo muestran pocos animes" — a
 
 S16. For JKAnime specifically, the user named the real sections ("animes, donghuas, ovas y hentai") and the "Directorio" advanced-search page; the client must use the site's real endpoints and report which filters exist.
 
+S22. User report (verbatim): "ocupamos mejorar los controles para android tv, no pude moverme en el player para configurar nada". Acceptance: on Android TV, D-pad focus/navigation reaches every player control (engine chips, Anime4K filters, speed, subtitles, fullscreen) and actions are operable.
+
+S23. User report (verbatim): "en los manhwas tambien no pude dar scroll para leer nada." Acceptance: on Android TV, the manhwa reader can move between pages/chapters with the remote and render pages.
+
+S24. User report (verbatim): "cuando seleccionamos un anime y nos muestra los capitulos disponibles, no aparece la imagen del anime, ocupamos que se muestre". Acceptance: the anime detail screen shows the cover image next to the chapter list.
+
 S18. User report (verbatim): "cuando reproducimos anime se queda visible 'exit fullscreen' y el mensaje del filtro del player. Que aparezcan y desaparescan junto con los botones del player." Acceptance: fullscreen toggle and Anime4K badge/overlay share the existing player-controls visibility state on phone and TV.
 
 S19. User request (verbatim): "agreguemos la opcion de verificar si hay update nuevo al abrir la app y poder actualizar desde la app." Acceptance: on app open the app checks the latest GitHub release, offers Update/Later, and can download+install the matching APK without new dependencies or crashes.
@@ -66,9 +72,12 @@ T10 [S13] route: inline | status: done | commit: - | Section/category chips and 
 T11 [S14,S16] route: delegated (3 parallel writers) | status: done | commit: - | AnimeFLV/TioAnime/JKAnime `fetchCatalog(page, category, genre, status, sort)` + `fetchFilters()` from real endpoints, with JVM tests.
 T12 [S14,S15] route: inline | status: done | commit: - | `AnimeFilterOption`/`AnimeCatalogFilters` models, MediaRepository dispatch + `loadAnimeFilters`, ViewModel filter state/`loadMoreAnime`, filter rows and Load more on phone and TV.
 T13 [S14,S15] route: inline | status: done | commit: - | Build, 49 unit tests, ADB verification of JKAnime categories/genres/status/sort and Load more.
-T15 [S18] route: delegated (worker) | status: in progress | commit: - | Tie player overlays to controls visibility.
-T16 [S19] route: delegated (worker) | status: in progress | commit: - | In-app GitHub update check and install.
-T17 [S20,S21] route: inline | status: in progress | commit: - | Fix MangaDex first-load challenge and chapter extraction.
+T15 [S18] route: delegated (worker) | status: done | commit: 6ac5cff | Tie player overlays to controls visibility.
+T16 [S19] route: delegated (worker) | status: done | commit: 6ac5cff | In-app GitHub update check and install (works after repo made public).
+T17 [S20,S21] route: inline | status: done | commit: 6ac5cff | Fix MangaDex first-load challenge and chapter extraction.
+T18 [S22] route: delegated (worker) | status: done | commit: pending | Android TV player D-pad navigation and controls.
+T19 [S23] route: delegated (worker) | status: done | commit: pending | Android TV manhwa reader navigation/scroll (shared + TV-specific reader).
+T20 [S24] route: inline | status: done | commit: pending | Anime detail cover image in chapter list.
 T14 [S17] route: inline | status: done | commit: - | Shared `CatalogFilterPanel` (phone: ExposedDropdownMenuBox; TV: collapsible pills) replaces the chip rows in the 3 anime + manhwa catalog screens; ADB verified collapsed default and working dropdown selection.
 
 ## Log
@@ -163,3 +172,9 @@ L20. Final UI state: added `app/src/main/java/com/example/ui/components/CatalogF
 L22. RESOLVED: the user registered `6c7698a414bbdf6cb647875f83640270d76d945d` in Firebase and supplied the regenerated `google-services.json` (two type-1 OAuth clients: the CI fingerprint and the original `e8a5b330...`, plus the type-3 web client). With the previously installed v0.1.4 APK, selecting `xxspokiixx@gmail.com` now succeeds: the app navigates into the catalog and logcat shows `D/FirebaseAuth: Notifying auth state listeners about user (yRSliEtDtfSTb37HMpAH83eyCJi2)`. A benign `E/Auth: Google Sign-In failed / coroutine scope left the composition` comes from the stale `attemptAutoSignIn` scope while AuthScreen is leaving. The updated config is installed at `app/google-services.json` and refreshed in the `GOOGLE_SERVICES_BASE64` GitHub secret; `:app:testDebugUnitTest :app:assembleDebug` stays green (49/49). README now documents the registered fingerprints. Release trigger is now PR-merge-only; this docs commit does not create an APK.
 
 L21. Google sign-in failure (user report): "no puedo iniciar sesion en google , me aparece las cuentas de mi tablet pero al seleccionarlas no pasa nada". Device logcat showed `W/Auth: Google Sign-In flow cancelled or dismissed: [16] Account reauth failed.` and the app swallowed it via `onAuthCancelled()` so no message appeared. Root cause: `app/google-services.json` is a local placeholder (`000000000000-...`, project `kurostream-local-dev`, key `LOCAL_DEV_PLACEHOLDER_NOT_A_REAL_KEY`), so the OAuth web client ID and Firebase project are fake; a real config is required. Fix applied: `GoogleAuthManager.onGoogleSignInClicked` now rejects the placeholder client ID with an explicit error and surfaces reauth failures through `onAuthError`; the AuthScreen already renders `errorMessage`. Verified on the release APK on `R52RC08JS2E`: tapping "Sign in with Google" now shows "Firebase is using a placeholder config. Add the real google-services.json to enable Google sign-in." Remaining blocker: the user must supply the real `google-services.json` for `com.aistudio.kurostream.mwxkqt`.
+
+L26. Verification (2026-12-08, JDK 21): `:app:testDebugUnitTest :app:assembleDebug` = BUILD SUCCESSFUL, 49/49 tests, 0 failures. Device verification intentionally SKIPPED at the user's explicit request because a different device is connected and must not be affected. A build break found during verification was `OPT_IN_USAGE_ERROR` on `FlowRow` in `TvDetailAndPlaybackScreens.kt`: the file imported `androidx.annotation.OptIn`, which shadowed `kotlin.OptIn`, so the existing `@OptIn(UnstableApi::class, ExperimentalLayoutApi::class)` was not applied; fixed by importing `kotlin.OptIn`. Risk: D-pad focus and cover rendering are verified only by compilation and code review, not on Android TV hardware.
+
+L25. Third round of user reports (S22-S24). Root causes found:
+  - TV player and shared manhwa reader relied on pointer scrolling with no explicit `focusable`/`FocusRequester`/`onPreviewKeyEvent`, so D-pad had no target. Workers added focus acquisition and key handlers (Up/Down page changes, Center/Enter overlay, Back exit) while preserving touch behavior. A separate `TvManhwaReaderScreen` in `TvDetailAndPlaybackScreens.kt` was sent as a follow-up to the TV worker.
+  - Anime detail cover: live TioAnime detail uses `<aside><figure><img src="/uploads/portadas/4552.jpg">`, but `TioAnimeScraper.fetchAnimeDetail` looked for `aside figure.poster img`, leaving `coverUrl` empty. Fixed with `img[src*=/uploads/portadas/]` plus a generic fallback to the cached catalog item's cover in `KuroStreamViewModel.loadAnimeDetail`. AnimeFLV (`div.anime-poster img.poster-image`) and JKAnime (`div.anime_pic img[src]`) selectors were verified against live HTML and are valid; the fallback covers any scrape miss.

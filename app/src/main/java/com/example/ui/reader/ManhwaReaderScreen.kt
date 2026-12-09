@@ -1,6 +1,7 @@
 package com.example.ui.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -42,11 +43,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -57,9 +67,11 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.model.ReaderDirection
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.tv.isTvDevice
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.example.ui.viewmodel.UiState
 import java.io.File
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +86,7 @@ fun ManhwaReaderScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val isTv = remember(context) { isTvDevice(context) }
     val strings = LocalAppStrings.current
     val pagesState by viewModel.readerPages.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
@@ -84,12 +97,16 @@ fun ManhwaReaderScreen(
     }
 
     var scale by remember { mutableFloatStateOf(1f) }
+    var showControls by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
     val transformState = rememberTransformableState { zoomChange, _, _ ->
         scale = (scale * zoomChange).coerceIn(1f, 3f)
     }
 
     LaunchedEffect(chapterId) {
         viewModel.loadManhwaChapterPages(chapterId)
+        if (isTv) focusRequester.requestFocus()
     }
 
     val listState = rememberLazyListState()
@@ -106,9 +123,31 @@ fun ManhwaReaderScreen(
         }
     }
 
+    val movePage: (Int) -> Boolean = { delta ->
+        if (pages.isEmpty()) {
+            false
+        } else if (prefs.parsedReaderDirection == ReaderDirection.VERTICAL) {
+            val target = listState.firstVisibleItemIndex + delta
+            if (target in 0..pages.lastIndex) {
+                scope.launch { listState.scrollToItem(target) }
+                true
+            } else {
+                false
+            }
+        } else {
+            val target = pagerState.currentPage + delta
+            if (target in 0..pages.lastIndex) {
+                scope.launch { pagerState.scrollToPage(target) }
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (showControls) TopAppBar(
                 title = {
                     Column {
                         Text(manhwaTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -192,7 +231,7 @@ fun ManhwaReaderScreen(
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (pages.isNotEmpty()) {
+            if (showControls && pages.isNotEmpty()) {
                 LinearProgressIndicator(
                     progress = { (currentPageIndex.toFloat() / pages.size.toFloat()).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
@@ -211,6 +250,32 @@ fun ManhwaReaderScreen(
                             }
                         )
                     }
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.key) {
+                                Key.DirectionUp -> movePage(-1)
+                                Key.DirectionDown -> movePage(1)
+                                Key.DirectionLeft ->
+                                    if (prefs.parsedReaderDirection == ReaderDirection.PAGED) movePage(-1) else false
+                                Key.DirectionRight ->
+                                    if (prefs.parsedReaderDirection == ReaderDirection.PAGED) movePage(1) else false
+                                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                    showControls = !showControls
+                                    true
+                                }
+                                Key.Back -> {
+                                    onBack()
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    .testTag("manhwa_reader_page_container")
                     .graphicsLayer(
                         scaleX = scale,
                         scaleY = scale,

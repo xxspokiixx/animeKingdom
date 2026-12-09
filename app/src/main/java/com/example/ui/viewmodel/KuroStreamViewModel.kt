@@ -424,7 +424,16 @@ class KuroStreamViewModel(
         viewModelScope.launch {
             _selectedAnimeDetail.value = UiState.Loading
             mediaRepo.fetchAnimeDetail(source, slug)
-                .onSuccess { _selectedAnimeDetail.value = UiState.Success(it) }
+                .onSuccess { detail ->
+                    val covered = if (detail.coverUrl.isBlank()) {
+                        val cached = (_animeFeed.value as? UiState.Success)?.data
+                            ?.firstOrNull { it.id == detail.id && it.source == detail.source }
+                        if (cached != null && cached.coverUrl.isNotBlank()) {
+                            detail.copy(coverUrl = cached.coverUrl)
+                        } else detail
+                    } else detail
+                    _selectedAnimeDetail.value = UiState.Success(covered)
+                }
                 .onFailure { _selectedAnimeDetail.value = UiState.Error(it.message ?: "Failed to load anime details") }
         }
     }
