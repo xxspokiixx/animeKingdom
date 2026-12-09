@@ -129,6 +129,19 @@ fun TvAnimeCatalogScreen(
                         }
                     }
 
+                    if (isXtreamConfigured && selectedSource == AnimeSource.EXPERIMENTAL) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("Live", "Movies", "Series").forEach { tab ->
+                                TvPillButton(
+                                    label = tab,
+                                    selected = selectedAnimeCategory == tab,
+                                    onClick = { viewModel.selectAnimeCategory(tab) },
+                                    modifier = Modifier.testTag("tv_xtream_tab_$tab"),
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

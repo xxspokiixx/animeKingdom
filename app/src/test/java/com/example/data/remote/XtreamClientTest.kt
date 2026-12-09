@@ -76,15 +76,12 @@ class XtreamClientTest {
     }
 
     @Test
-    fun `subcategories map to stream kinds and appear in filters`() {
+    fun `subcategories map to stream kinds without filter options`() {
         assertEquals(XtreamClient.STREAM_LIVE, client.kindForCategory("Live"))
         assertEquals(XtreamClient.STREAM_VOD, client.kindForCategory("Movies"))
         assertEquals(XtreamClient.STREAM_SERIES, client.kindForCategory("series"))
         assertNull(client.kindForCategory(null))
-        assertEquals(
-            listOf("Live", "Movies", "Series"),
-            client.fetchFilters().categories.map { it.value },
-        )
+        assertTrue(client.fetchFilters().categories.isEmpty())
     }
 
     @Test

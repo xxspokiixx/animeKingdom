@@ -3,7 +3,6 @@ package com.example.data.remote
 import com.example.BuildConfig
 import com.example.model.AnimeCatalogFilters
 import com.example.model.AnimeDetail
-import com.example.model.AnimeFilterOption
 import com.example.model.AnimeItem
 import com.example.model.AnimeSource
 import com.example.model.EpisodeSummary
@@ -76,9 +75,8 @@ class XtreamClient {
             .filter { it.title.contains(query.trim(), ignoreCase = true) }
     }
 
-    fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters(
-        categories = listOf("Live", "Movies", "Series").map { AnimeFilterOption(it, it) },
-    )
+    // The three Xtream sections are tabs, not filter-panel options.
+    fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters()
 
     internal fun kindForCategory(value: String?): String? = when (value?.trim()?.lowercase()) {
         "live" -> STREAM_LIVE
