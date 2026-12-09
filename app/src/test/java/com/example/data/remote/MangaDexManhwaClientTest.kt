@@ -14,7 +14,9 @@ private const val CHAPTER_FEED_JSON = """
  {"id":"en-9","attributes":{"chapter":"9","title":"Nine EN","translatedLanguage":"en"}},
  {"id":"en-extra","attributes":{"chapter":"Extra","title":"Extra EN","translatedLanguage":"en"}},
  {"id":"ja-bonus","attributes":{"chapter":"Bonus","title":"Bonus JA","translatedLanguage":"ja"}},
- {"id":"en-unknown","attributes":{"title":"No number EN","translatedLanguage":"en"}}
+ {"id":"en-unknown","attributes":{"title":"No number EN","translatedLanguage":"en"}},
+ {"id":"external-13","attributes":{"chapter":"13","title":"External","translatedLanguage":"en","externalUrl":"https://publisher.example"}},
+ {"id":"empty-14","attributes":{"chapter":"14","title":"No pages","translatedLanguage":"en","pages":0}}
 ]}
 """
 
@@ -85,6 +87,13 @@ class MangaDexManhwaClientTest {
     }
 
     @Test
+    fun `external and empty chapters are excluded from the readable list`() {
+        val ids = client.parseChapters(CHAPTER_FEED_JSON, "m-1").map { it.id }
+        assertTrue("external-13" !in ids)
+        assertTrue("empty-14" !in ids)
+    }
+
+    @Test
     fun `nonnumeric and missing chapter numbers sort last in API order`() {
         val chapters = client.orderChapters(client.parseChapters(NONNUMERIC_FEED_JSON, "m-2"))
 
@@ -111,6 +120,17 @@ class MangaDexManhwaClientTest {
                 "https://uploads.mangadex.org/data-saver/HASH456/002.webp",
             ),
             client.parseChapterPages(DATA_SAVER_PAGES_JSON),
+        )
+    }
+
+    @Test
+    fun `base url without scheme gets https prefix`() {
+        val payload = """
+            {"baseUrl":"node.example.org:8443/token","chapter":{"hash":"HASH321","data":["001.jpg"]}}
+        """
+        assertEquals(
+            listOf("https://node.example.org:8443/token/data/HASH321/001.jpg"),
+            client.parseChapterPages(payload),
         )
     }
 

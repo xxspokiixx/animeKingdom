@@ -135,6 +135,7 @@ private fun tvCoverRequest(context: Context, coverUrl: String, source: AnimeSour
         .build()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvAnimeDetailScreen(
     sourceName: String,
@@ -210,6 +211,18 @@ fun TvAnimeDetailScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = CyberCyan,
                                     )
+                                    val tags = (detail.tags + detail.genres).distinct().take(8)
+                                    if (tags.isNotEmpty()) {
+                                        Text("Tags", style = MaterialTheme.typography.labelMedium, color = CyberCyan)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            tags.forEach { tag ->
+                                                TvPillButton(label = tag, selected = false, onClick = {})
+                                            }
+                                        }
+                                    }
                                     if (detail.synopsis.isNotBlank()) {
                                         Text(
                                             text = detail.synopsis,

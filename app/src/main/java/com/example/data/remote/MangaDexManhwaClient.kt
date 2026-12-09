@@ -78,7 +78,11 @@ class MangaDexManhwaClient {
 
     suspend fun fetchChapters(manhwaId: String): List<ManhwaChapter> {
         // Do not filter by translated language: many series only have raw/ja/ko chapters.
-        val url = "$apiBase/manga/$manhwaId/feed?order[chapter]=desc&limit=100"
+        // Explicitly exclude external and page-less chapters: those have no MangaDex
+        // page hash and cannot be opened in the reader. Keep the default publish filter.
+        val url =
+            "$apiBase/manga/$manhwaId/feed?order[chapter]=desc&limit=100" +
+                "&includeEmptyPages=0&includeExternalUrl=0&includeFuturePublishAt=0"
         val raw = HttpClientProvider.fetchText(url)
         return orderChapters(parseChapters(raw, manhwaId))
     }
@@ -92,8 +96,11 @@ class MangaDexManhwaClient {
             val ch = attrs["chapter"]?.jsonPrimitive?.content ?: ""
             val title = attrs["title"]?.jsonPrimitive?.content ?: ""
             val lang = attrs["translatedLanguage"]?.jsonPrimitive?.content ?: "en"
-            // Pages are often absent for external chapters; keep the chapter anyway.
-            val pages = attrs["pages"]?.jsonPrimitive?.content?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            // External chapters and chapters with zero hosted pages have no at-home hash.
+            if (attrs["externalUrl"]?.jsonPrimitive?.content?.isNotBlank() == true) return@mapNotNull null
+            val pageCount = attrs["pages"]?.jsonPrimitive?.content?.toIntOrNull()
+            if (pageCount != null && pageCount <= 0) return@mapNotNull null
+            val pages = pageCount?.coerceAtLeast(1) ?: 1
             ManhwaChapter(
                 id = id,
                 manhwaId = manhwaId,
@@ -159,8 +166,13 @@ class MangaDexManhwaClient {
         if (hash.isNullOrBlank() || hash.contains("/") || hash.contains("\\") || hash.contains("..")) {
             throw IllegalStateException("MangaDex chapter pages response has no usable page hash")
         }
-        val baseUrl = root["baseUrl"]?.jsonPrimitive?.content?.trim()
-            ?.takeIf { it.isNotBlank() } ?: DEFAULT_IMAGE_BASE
+        // MangaDex@Home may return a host or host:port without a URL scheme.
+        val rawBaseUrl = root["baseUrl"]?.jsonPrimitive?.content?.trim()
+        val baseUrl = when {
+            rawBaseUrl.isNullOrBlank() -> DEFAULT_IMAGE_BASE
+            rawBaseUrl.startsWith("http://", true) || rawBaseUrl.startsWith("https://", true) -> rawBaseUrl
+            else -> "https://$rawBaseUrl"
+        }
         val (folder, files) = listOf("data" to "data", "dataSaver" to "data-saver")
             .firstNotNullOfOrNull { (key, path) ->
                 chapter[key]?.jsonArray?.takeIf { it.isNotEmpty() }?.let { path to it }
