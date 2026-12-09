@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -19,6 +20,21 @@ android {
     targetSdk = 36
     versionCode = (System.getenv("VERSION_CODE") ?: findProperty("VERSION_CODE")?.toString())?.toIntOrNull() ?: 1
     versionName = System.getenv("VERSION_NAME") ?: findProperty("VERSION_NAME")?.toString() ?: "0.1"
+
+    // Xtream credentials are only read from the developer's local.properties; CI
+    // builds get empty strings, so no secret is ever shipped in a public APK.
+    val xtreamProperties = Properties()
+    runCatching {
+        val localFile = rootProject.file("local.properties")
+        if (localFile.exists()) localFile.inputStream().use { xtreamProperties.load(it) }
+    }
+    fun xtreamField(key: String): String {
+        val raw = xtreamProperties.getProperty(key).orEmpty().trim()
+        return "\"${raw.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+    }
+    buildConfigField("String", "XTREAM_URL", xtreamField("xtream.url"))
+    buildConfigField("String", "XTREAM_USER", xtreamField("xtream.user"))
+    buildConfigField("String", "XTREAM_PASSWORD", xtreamField("xtream.password"))
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

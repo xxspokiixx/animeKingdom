@@ -22,6 +22,7 @@ class MediaRepository(
     private val manhwaWebClient: ManhwaWebClient = ManhwaWebClient(),
     private val lectorMangasClient: LectorMangasClient = LectorMangasClient(),
     private val kyudenzoneClient: KyudenzoneClient = KyudenzoneClient(),
+    private val xtreamClient: XtreamClient = XtreamClient(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -68,6 +69,7 @@ class MediaRepository(
     ): List<AnimeItem> = when (source) {
         AnimeSource.TIOANIME -> tioAnimeScraper.fetchCatalog(page, category, genre, status, sort)
         AnimeSource.JKANIME -> jkAnimeScraper.fetchCatalog(page, category, genre, status, sort)
+        AnimeSource.EXPERIMENTAL -> xtreamClient.fetchCatalog(page, category, genre, status, sort)
         else -> animeFlvScraper.fetchCatalog(page, category, genre, status, sort)
     }
 
@@ -75,6 +77,7 @@ class MediaRepository(
         when (source) {
             AnimeSource.TIOANIME -> tioAnimeScraper.fetchFilters()
             AnimeSource.JKANIME -> jkAnimeScraper.fetchFilters()
+            AnimeSource.EXPERIMENTAL -> xtreamClient.fetchFilters()
             else -> animeFlvScraper.fetchFilters()
         }
     }.getOrDefault(AnimeCatalogFilters())
@@ -83,6 +86,7 @@ class MediaRepository(
         when (source) {
             AnimeSource.TIOANIME -> tioAnimeScraper.searchAnime(query)
             AnimeSource.JKANIME -> jkAnimeScraper.searchAnime(query)
+            AnimeSource.EXPERIMENTAL -> xtreamClient.searchAnime(query)
             else -> animeFlvScraper.searchAnime(query)
         }
     }
@@ -93,6 +97,7 @@ class MediaRepository(
             val detail = when (source) {
                 AnimeSource.TIOANIME -> tioAnimeScraper.fetchAnimeDetail(slug)
                 AnimeSource.JKANIME -> jkAnimeScraper.fetchAnimeDetail(slug)
+                AnimeSource.EXPERIMENTAL -> xtreamClient.fetchDetail(slug)
                 else -> animeFlvScraper.fetchAnimeDetail(slug)
             }
             cacheDao.putCached(
@@ -116,6 +121,7 @@ class MediaRepository(
             when (source) {
                 AnimeSource.TIOANIME -> tioAnimeScraper.fetchEpisodeServers(episodeSlug)
                 AnimeSource.JKANIME -> jkAnimeScraper.fetchEpisodeServers(episodeSlug)
+                AnimeSource.EXPERIMENTAL -> xtreamClient.fetchEpisodeServers(episodeSlug)
                 else -> animeFlvScraper.fetchEpisodeServers(episodeSlug)
             }
         }

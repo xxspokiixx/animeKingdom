@@ -24,6 +24,7 @@ enum class AnimeSource(val label: String, val baseUrl: String) {
     MANHWAWEB("ManhwaWeb", "https://manhwaweb.com"),
     LECTORMANGAS("LectorMangas", "https://lector-mangas.lat"),
     KYUDENZONE("Kyudenzone", "https://kyudenzone.com"),
+    EXPERIMENTAL("Experimental", ""),
     LOCAL("Offline Vault", "");
 
     companion object {

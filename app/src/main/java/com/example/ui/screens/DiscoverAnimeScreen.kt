@@ -81,6 +81,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.remote.HttpClientProvider
+import com.example.data.remote.isXtreamConfigured
 import com.example.ui.components.CatalogFilterPanel
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
@@ -233,7 +234,8 @@ fun DiscoverAnimeScreen(
                             AnimeSource.ANIMEFLV,
                             AnimeSource.TIOANIME,
                             AnimeSource.JKANIME,
-                        ).forEach { source ->
+                        ).let { if (isXtreamConfigured) it + AnimeSource.EXPERIMENTAL else it }
+                            .forEach { source ->
                             FilterChip(
                                 selected = selectedSource == source,
                                 onClick = { viewModel.selectAnimeSource(source) },

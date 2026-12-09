@@ -72,6 +72,22 @@ If you find unauthorized copies or derivative products, use GitHub's copyright/D
 process. Keeping critical logic server-side is the only reliable way to prevent extraction; the
 client scrapers in this project are necessarily distributable with the app.
 
+## Experimental Xtream source (local builds only)
+
+The `Experimental` source reads an Xtream Codes account and shows anime-looking live channels,
+movies and series. It is hidden unless all three keys are present in the gitignored
+`local.properties`:
+
+```properties
+xtream.url=http://provider.example:8080
+xtream.user=your-user
+xtream.password=your-password
+```
+
+Those values become `BuildConfig` fields with empty defaults, so CI release APKs contain no
+credentials and the source stays hidden. Do not commit them. Xtream does not label anime
+reliably; the source filters by category/title keywords.
+
 ## Notes
 
 Third-party catalog endpoints can change without notice; scrapers are isolated per source in

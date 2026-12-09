@@ -1,0 +1,250 @@
+package com.example.data.remote
+
+import com.example.BuildConfig
+import com.example.model.AnimeCatalogFilters
+import com.example.model.AnimeDetail
+import com.example.model.AnimeItem
+import com.example.model.AnimeSource
+import com.example.model.EpisodeSummary
+import com.example.model.VideoServerOption
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.URLEncoder
+
+val isXtreamConfigured: Boolean
+    get() = listOf(BuildConfig.XTREAM_URL, BuildConfig.XTREAM_USER, BuildConfig.XTREAM_PASSWORD)
+        .all { it.isNotBlank() }
+
+class XtreamClient {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    val isConfigured: Boolean get() = isXtreamConfigured
+
+    private val baseUrl: String
+        get() = BuildConfig.XTREAM_URL.trim().trimEnd('/')
+
+    private fun api(action: String, vararg extra: Pair<String, String>): String {
+        val query = buildList {
+            add("username" to BuildConfig.XTREAM_USER.trim())
+            add("password" to BuildConfig.XTREAM_PASSWORD.trim())
+            add("action" to action)
+            addAll(extra)
+        }.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
+        return "$baseUrl/player_api.php?$query"
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    private fun requireConfig() {
+        check(isConfigured) { "Xtream credentials are not configured in this local build" }
+    }
+
+    suspend fun fetchCatalog(
+        page: Int,
+        category: String?,
+        genre: String?,
+        status: String?,
+        sort: String?,
+    ): List<AnimeItem> {
+        requireConfig()
+        val categories = fetchCategories()
+        val live = parseStreamItems(
+            fetchArray("get_live_streams"), categories, STREAM_LIVE, category,
+        )
+        val movies = parseStreamItems(
+            fetchArray("get_vod_streams"), categories, STREAM_VOD, category,
+        )
+        val series = parseStreamItems(
+            fetchArray("get_series"), categories, STREAM_SERIES, category,
+        )
+        return (live + movies + series).let { items ->
+            if (genre.isNullOrBlank()) items else items.filter {
+                it.title.contains(genre, ignoreCase = true)
+            }
+        }
+    }
+
+    suspend fun searchAnime(query: String): List<AnimeItem> {
+        requireConfig()
+        return fetchCatalog(1, null, null, null, null)
+            .filter { it.title.contains(query.trim(), ignoreCase = true) }
+    }
+
+    fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters()
+
+    suspend fun fetchDetail(slug: String): AnimeDetail {
+        requireConfig()
+        val parts = slug.split('|')
+        val item = fetchCatalog(1, null, null, null, null).firstOrNull { it.id == slug }
+        val episodes = when (parts.getOrNull(1)) {
+            STREAM_LIVE -> listOf(EpisodeSummary(1, slug, slug, "Live channel"))
+            STREAM_VOD -> listOf(EpisodeSummary(1, slug, slug, "Movie"))
+            STREAM_SERIES -> parseSeriesEpisodes(
+                fetchObject("get_series_info", "series_id" to parts.getOrNull(2).orEmpty()),
+                parts.getOrNull(2).orEmpty(),
+            )
+            else -> emptyList()
+        }
+        return AnimeDetail(
+            id = slug,
+            title = item?.title ?: slug,
+            coverUrl = item?.coverUrl.orEmpty(),
+            synopsis = "",
+            status = "",
+            genres = listOfNotNull(item?.typeLabel),
+            source = AnimeSource.EXPERIMENTAL.name,
+            adultRated = false,
+            episodes = episodes,
+            tags = listOf("Experimental"),
+        )
+    }
+
+    suspend fun fetchEpisodeServers(episodeSlug: String): List<VideoServerOption> {
+        requireConfig()
+        val streamUrl = buildStreamUrl(
+            baseUrl,
+            BuildConfig.XTREAM_USER.trim(),
+            BuildConfig.XTREAM_PASSWORD.trim(),
+            episodeSlug,
+        ) ?: throw IllegalArgumentException("Unsupported Xtream episode: $episodeSlug")
+        return listOf(
+            VideoServerOption(
+                serverName = "Xtream",
+                audioLang = "Original",
+                embedUrl = baseUrl,
+                directStreamUrl = streamUrl,
+                streamReferer = baseUrl,
+                streamMimeType = mimeTypeFor(streamUrl),
+            ),
+        )
+    }
+
+    private suspend fun fetchCategories(): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        listOf("get_live_categories", "get_vod_categories", "get_series_categories").forEach { action ->
+            parseCategories(fetchArray(action)).forEach { (id, name) -> result[id] = name }
+        }
+        return result
+    }
+
+    private suspend fun fetchArray(action: String): JsonArray =
+        json.parseToJsonElement(HttpClientProvider.fetchText(api(action))).jsonArray
+
+    private suspend fun fetchObject(action: String, vararg extra: Pair<String, String>): JsonObject =
+        json.parseToJsonElement(HttpClientProvider.fetchText(api(action, *extra))).jsonObject
+
+    internal fun parseCategories(raw: JsonArray): List<Pair<String, String>> = raw.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val id = obj["category_id"]?.jsonPrimitive?.content?.trim() ?: return@mapNotNull null
+        val name = obj["category_name"]?.jsonPrimitive?.content?.trim() ?: return@mapNotNull null
+        id to name
+    }
+
+    internal fun parseStreamItems(
+        raw: JsonArray,
+        categories: Map<String, String>,
+        kind: String,
+        categoryFilter: String? = null,
+    ): List<AnimeItem> = raw.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val id = obj["stream_id"]?.jsonPrimitive?.content?.trim()
+            ?: obj["series_id"]?.jsonPrimitive?.content?.trim()
+            ?: return@mapNotNull null
+        val title = obj["name"]?.jsonPrimitive?.content?.trim() ?: return@mapNotNull null
+        val categoryName = categories[obj["category_id"]?.jsonPrimitive?.content].orEmpty()
+        if (!categoryFilter.isNullOrBlank() && !categoryName.equals(categoryFilter, ignoreCase = true)) {
+            return@mapNotNull null
+        }
+        if (!isAnime(title, categoryName)) return@mapNotNull null
+        val cover = (obj["stream_icon"]?.jsonPrimitive?.content ?: obj["cover"]?.jsonPrimitive?.content)
+            ?.trim().orEmpty()
+        val slug = when (kind) {
+            STREAM_LIVE -> "$XTREAM|$kind|$id"
+            STREAM_VOD -> "$XTREAM|$kind|$id|${safeExtension(obj["extension"]?.jsonPrimitive?.content)}"
+            else -> "$XTREAM|$kind|$id"
+        }
+        AnimeItem(
+            id = slug,
+            title = title,
+            coverUrl = cover,
+            source = AnimeSource.EXPERIMENTAL.name,
+            typeLabel = when (kind) {
+                STREAM_LIVE -> "Live"
+                STREAM_VOD -> "Movie"
+                else -> "Series"
+            },
+        )
+    }
+
+    internal fun parseSeriesEpisodes(raw: JsonObject, seriesId: String): List<EpisodeSummary> {
+        val episodes = raw["episodes"]?.jsonObject ?: return emptyList()
+        return episodes.values.flatMap { seasonElement ->
+            val seasonArray = seasonElement as? JsonArray ?: return@flatMap emptyList()
+            seasonArray.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                val number = obj["episode_num"]?.jsonPrimitive?.content?.toIntOrNull()
+                    ?: return@mapNotNull null
+                val season = obj["season"]?.jsonPrimitive?.content?.trim().orEmpty()
+                    .ifBlank { "1" }
+                val ext = safeExtension(obj["container_extension"]?.jsonPrimitive?.content)
+                val slug = "$XTREAM|$STREAM_SERIES|$seriesId|$season|$number|$ext"
+                EpisodeSummary(
+                    episodeNumber = number,
+                    episodeSlug = slug,
+                    animeId = "$XTREAM|$STREAM_SERIES|$seriesId",
+                    title = obj["title"]?.jsonPrimitive?.content?.trim()
+                        ?.takeIf { it.isNotBlank() } ?: "Episode $number",
+                )
+            }
+        }.sortedBy { it.episodeNumber }
+    }
+
+    internal fun buildStreamUrl(base: String, user: String, password: String, slug: String): String? {
+        val parts = slug.split('|')
+        if (parts.size < 3 || parts[0] != XTREAM) return null
+        val root = base.trim().trimEnd('/')
+        val credentials = "${encode(user)}/${encode(password)}"
+        return when (parts[1]) {
+            STREAM_LIVE -> "$root/live/$credentials/${parts[2]}.ts"
+            STREAM_VOD -> if (parts.size >= 4) {
+                "$root/movie/$credentials/${parts[2]}.${safeExtension(parts[3])}"
+            } else null
+            STREAM_SERIES -> if (parts.size >= 6) {
+                val season = parts[3].toIntOrNull() ?: return null
+                val episode = parts[4].toIntOrNull() ?: return null
+                "$root/series/$credentials/${parts[2]}/$season/$episode.${safeExtension(parts[5])}"
+            } else null
+            else -> null
+        }
+    }
+
+    internal fun isAnime(title: String, categoryName: String): Boolean {
+        val text = "$title $categoryName".lowercase()
+        return ANIME_KEYWORDS.any { text.contains(it) }
+    }
+
+    private fun safeExtension(raw: String?): String {
+        val value = raw?.trim()?.lowercase().orEmpty().ifBlank { "mp4" }
+        return if (value.all { it in 'a'..'z' || it in '0'..'9' }) value else "mp4"
+    }
+
+    private fun mimeTypeFor(url: String): String = when {
+        url.contains(".m3u8", ignoreCase = true) -> "application/x-mpegURL"
+        url.contains(".ts", ignoreCase = true) -> "video/mp2t"
+        else -> "video/mp4"
+    }
+
+    companion object {
+        const val XTREAM = "xtream"
+        const val STREAM_LIVE = "live"
+        const val STREAM_VOD = "vod"
+        const val STREAM_SERIES = "series"
+        private val ANIME_KEYWORDS = listOf(
+            "anime", "manga", "donghua", "japon", "japanese", "animado", "animation", "korean",
+        )
+    }
+}
