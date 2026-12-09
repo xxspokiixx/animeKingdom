@@ -11,6 +11,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 
 class MangaDexManhwaClient {
+    companion object {
+        private const val DEFAULT_IMAGE_BASE = "https://uploads.mangadex.org"
+    }
+
     private val apiBase = "https://api.mangadex.org"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -76,12 +80,16 @@ class MangaDexManhwaClient {
         // Do not filter by translated language: many series only have raw/ja/ko chapters.
         val url = "$apiBase/manga/$manhwaId/feed?order[chapter]=desc&limit=100"
         val raw = HttpClientProvider.fetchText(url)
+        return orderChapters(parseChapters(raw, manhwaId))
+    }
+
+    internal fun parseChapters(raw: String, manhwaId: String): List<ManhwaChapter> {
         val data = json.parseToJsonElement(raw).jsonObject["data"]?.jsonArray.orEmpty()
         return data.mapNotNull { el ->
             val obj = el.jsonObject
             val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val attrs = obj["attributes"]?.jsonObject ?: return@mapNotNull null
-            val ch = attrs["chapter"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val ch = attrs["chapter"]?.jsonPrimitive?.content ?: ""
             val title = attrs["title"]?.jsonPrimitive?.content ?: ""
             val lang = attrs["translatedLanguage"]?.jsonPrimitive?.content ?: "en"
             // Pages are often absent for external chapters; keep the chapter anyway.
@@ -90,14 +98,41 @@ class MangaDexManhwaClient {
                 id = id,
                 manhwaId = manhwaId,
                 chapterNumber = ch,
-                title = title.ifBlank { "Chapter $ch" },
+                title = title.ifBlank { "Chapter ${ch.ifBlank { "?" }}" },
                 language = lang.uppercase(),
                 pageCount = pages,
             )
-        }.sortedWith(
-            compareBy<ManhwaChapter> { languageRank(it.language) }
-                .thenByDescending { it.chapterNumber.toDoubleOrNull() ?: 0.0 }
-        ).distinctBy { it.chapterNumber }
+        }
+    }
+
+    internal fun orderChapters(chapters: List<ManhwaChapter>): List<ManhwaChapter> {
+        // Numeric values are the deduplication key, so "9", "09" and "9.0" are one chapter.
+        // A nonnumeric chapter gets a unique key and keeps its original API position at the end.
+        val selected = LinkedHashMap<String, Pair<Int, ManhwaChapter>>()
+        chapters.forEachIndexed { index, chapter ->
+            val key = chapter.chapterNumber.toDoubleOrNull()?.toString() ?: "raw:$index"
+            val current = selected[key]
+            if (current == null || languageRank(chapter.language) < languageRank(current.second.language)) {
+                selected[key] = index to chapter
+            }
+        }
+        return selected.values.sortedWith { a, b ->
+            val aNumber = a.second.chapterNumber.toDoubleOrNull()
+            val bNumber = b.second.chapterNumber.toDoubleOrNull()
+            when {
+                aNumber == null && bNumber == null -> a.first.compareTo(b.first)
+                aNumber == null -> 1
+                bNumber == null -> -1
+                else -> {
+                    val byNumber = bNumber.compareTo(aNumber)
+                    if (byNumber != 0) byNumber else {
+                        val byLanguage =
+                            languageRank(a.second.language).compareTo(languageRank(b.second.language))
+                        if (byLanguage != 0) byLanguage else a.first.compareTo(b.first)
+                    }
+                }
+            }
+        }.map { it.second }
     }
 
     private fun languageRank(language: String): Int = when (language.lowercase()) {
@@ -106,18 +141,42 @@ class MangaDexManhwaClient {
         else -> 2
     }
 
-    suspend fun fetchChapterPages(chapterId: String): List<String> {
-        val raw = HttpClientProvider.fetchText("$apiBase/at-home/server/$chapterId")
-        val root = json.parseToJsonElement(raw).jsonObject
-        val baseUrl = root["baseUrl"]?.jsonPrimitive?.content ?: return emptyList()
-        val chapterObj = root["chapter"]?.jsonObject ?: return emptyList()
-        val hash = chapterObj["hash"]?.jsonPrimitive?.content ?: return emptyList()
-        val pages = chapterObj["data"]?.jsonArray.orEmpty()
-        return pages.mapNotNull { fileEl ->
-            val fileName = fileEl.jsonPrimitive.content
-            val url = "$baseUrl/data/$hash/$fileName"
+    suspend fun fetchChapterPages(chapterId: String): List<String> =
+        parseChapterPages(HttpClientProvider.fetchText("$apiBase/at-home/server/$chapterId"))
+
+    internal fun parseChapterPages(raw: String): List<String> {
+        val lower = raw.lowercase()
+        if (lower.contains("<html") || lower.contains("<!doctype html") ||
+            lower.contains("browser verification") || lower.contains("powblock")
+        ) {
+            throw IllegalStateException("MangaDex chapter pages response is a challenge page")
+        }
+        val root = runCatching { json.parseToJsonElement(raw).jsonObject }
+            .getOrElse { throw IllegalStateException("MangaDex chapter pages response is not JSON", it) }
+        val chapter = root["chapter"]?.jsonObject
+            ?: throw IllegalStateException("MangaDex chapter pages response has no chapter data")
+        val hash = chapter["hash"]?.jsonPrimitive?.content?.trim()
+        if (hash.isNullOrBlank() || hash.contains("/") || hash.contains("\\") || hash.contains("..")) {
+            throw IllegalStateException("MangaDex chapter pages response has no usable page hash")
+        }
+        val baseUrl = root["baseUrl"]?.jsonPrimitive?.content?.trim()
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_IMAGE_BASE
+        val (folder, files) = listOf("data" to "data", "dataSaver" to "data-saver")
+            .firstNotNullOfOrNull { (key, path) ->
+                chapter[key]?.jsonArray?.takeIf { it.isNotEmpty() }?.let { path to it }
+            } ?: throw IllegalStateException("MangaDex chapter pages response has no usable pages")
+        val pages = files.mapNotNull { element ->
+            val fileName = runCatching { element.jsonPrimitive.content }.getOrNull()?.trim()
+            if (fileName.isNullOrBlank() || fileName.contains("/") || fileName.contains("\\") ||
+                fileName.contains("..")
+            ) return@mapNotNull null
+            val url = "$baseUrl/$folder/$hash/$fileName"
             if (HttpClientProvider.isSafeHttpUrl(url)) url else null
         }
+        if (pages.isEmpty()) {
+            throw IllegalStateException("MangaDex chapter pages response has no usable pages")
+        }
+        return pages
     }
 
     private fun parseMangaList(raw: String): List<ManhwaItem> {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -95,8 +96,13 @@ object HttpClientProvider {
                 // CookieManager. Retry through OkHttp so callers get the real JSON payload
                 // instead of the challenge HTML on the first attempt.
                 WebViewFetcher.fetchHtml(ctx, url, referer)
-                val retry = get(url, referer)
-                if (retry.second && !WebViewFetcher.isChallengeBody(retry.third)) return retry.third
+                // The challenge cookie can take a moment to propagate to OkHttp's
+                // CookieManager reads, so allow a short second attempt.
+                repeat(2) { attempt ->
+                    val retry = get(url, referer)
+                    if (retry.second && !WebViewFetcher.isChallengeBody(retry.third)) return retry.third
+                    if (attempt == 0) delay(500L)
+                }
             }
             throw IllegalStateException("HTTP $code fetching $url")
         }

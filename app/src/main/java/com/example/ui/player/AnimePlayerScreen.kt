@@ -73,6 +73,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -183,6 +185,7 @@ fun AnimePlayerScreen(
     var subtitleScale by remember(prefs.subtitleFontScale) { mutableFloatStateOf(prefs.subtitleFontScale.toFloat()) }
     var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
+    val videoFocusRequester = remember { FocusRequester() }
 
     val watchlistDocId = remember(animeId, sourceName) {
         "ANIME_${sourceName}_$animeId".replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
@@ -195,6 +198,10 @@ fun AnimePlayerScreen(
         if (localEpisode == null && !isOffline) {
             viewModel.loadEpisodeServers(source, episodeSlug)
         }
+    }
+
+    LaunchedEffect(episodeSlug) {
+        videoFocusRequester.requestFocus()
     }
 
     val servers = (serversState as? UiState.Success)?.data.orEmpty()
@@ -502,9 +509,19 @@ fun AnimePlayerScreen(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { showControls = !showControls }
+                    .focusRequester(videoFocusRequester)
                     .focusable()
                     .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && activeEngine != PlayerEngineMode.WEB_EMBED) {
+                        if (event.type != KeyEventType.KeyDown) {
+                            false
+                        } else if (event.key == Key.Back) {
+                            if (showControls) {
+                                showControls = false
+                            } else {
+                                onBack()
+                            }
+                            true
+                        } else if (activeEngine != PlayerEngineMode.WEB_EMBED) {
                             when (event.key) {
                                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> {
                                     if (activeEngine == PlayerEngineMode.MPVRX) {
@@ -649,7 +666,7 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                if (showControls) {
+                if (showControls && !isFullscreen) {
                     Button(
                         onClick = { isFullscreen = !isFullscreen },
                         modifier = Modifier
@@ -661,7 +678,7 @@ fun AnimePlayerScreen(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                     ) {
-                        Text(if (isFullscreen) "Exit fullscreen" else "Fullscreen")
+                        Text("Fullscreen")
                     }
                 }
             }

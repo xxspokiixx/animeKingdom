@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -71,6 +70,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -642,7 +643,8 @@ fun TvAnimePlayerScreen(
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.Back -> {
-                            onBack()
+                            // First Back hides the controls; a second one leaves the episode.
+                            if (showOverlay) showOverlay = false else onBack()
                             true
                         }
                         Key.Menu -> {
@@ -822,16 +824,18 @@ fun TvAnimePlayerScreen(
                                 },
                             )
                         }
-                        TvActionSurface(
-                            label = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                            icon = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                            accent = CyberCyan,
-                            onClick = {
-                                isFullscreen = !isFullscreen
-                                showOverlay = true
-                            },
-                            modifier = Modifier.testTag("tv_player_fullscreen_toggle"),
-                        )
+                        if (!isFullscreen) {
+                            TvActionSurface(
+                                label = "Fullscreen",
+                                icon = Icons.Filled.Fullscreen,
+                                accent = CyberCyan,
+                                onClick = {
+                                    isFullscreen = true
+                                    showOverlay = true
+                                },
+                                modifier = Modifier.testTag("tv_player_fullscreen_toggle"),
+                            )
+                        }
                         TvActionSurface(
                             label = "Hide controls",
                             accent = ElevatedSlate,
@@ -1035,6 +1039,8 @@ fun TvManhwaReaderScreen(
     val pageFocusRequester = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(true) }
     var showControls by remember(chapterId) { mutableStateOf(true) }
+    val density = LocalDensity.current
+    val scrollStepPx = with(density) { (LocalConfiguration.current.screenHeightDp * 0.28f).dp.toPx() }
 
     fun movePage(delta: Int): Boolean {
         if (pages.isEmpty()) return false
@@ -1045,11 +1051,11 @@ fun TvManhwaReaderScreen(
                 true
             } else false
         } else {
-            val target = listState.firstVisibleItemIndex + delta
-            if (target in pages.indices) {
-                scope.launch { listState.animateScrollToItem(target) }
-                true
-            } else false
+            // Short scroll increments keep the remote comfortable for reading.
+            if (delta > 0 && !listState.canScrollForward) return false
+            if (delta < 0 && !listState.canScrollBackward) return false
+            scope.launch { listState.scroll { scrollBy(delta * scrollStepPx) } }
+            true
         }
     }
 
