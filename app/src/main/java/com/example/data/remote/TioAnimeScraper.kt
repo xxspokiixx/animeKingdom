@@ -199,7 +199,10 @@ class TioAnimeScraper {
         val doc = Jsoup.parse(html, baseUrl)
 
         val title = doc.selectFirst("h1.title")?.text()?.trim().orEmpty().ifBlank { safeSlug }
-        val cover = resolveUrl(doc.selectFirst("aside figure.poster img")?.attr("src").orEmpty())
+        val cover = resolveUrl(
+            doc.selectFirst("img[src*=/uploads/portadas/]")?.attr("src").orEmpty()
+                .ifBlank { doc.selectFirst("aside figure img[src]")?.attr("src").orEmpty() }
+        )
         val synopsis = doc.selectFirst("p.sinopsis")?.text()?.trim().orEmpty()
         val status = doc.selectFirst("a.status")?.text()?.trim().orEmpty().ifBlank { "Emisión" }
         val genres = doc.select("p.genres span.btn a").map { it.text().trim() }.filter { it.isNotBlank() }

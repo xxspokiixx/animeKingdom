@@ -1,15 +1,18 @@
 package com.example.ui.tv
 
+import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.util.TypedValue
 import android.view.ViewGroup
-import androidx.annotation.OptIn
+import kotlin.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -110,6 +116,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
+private fun tvCoverRequest(context: Context, coverUrl: String, source: AnimeSource): ImageRequest {
+    val resolved = when {
+        coverUrl.startsWith("//") -> "https:$coverUrl"
+        coverUrl.startsWith("/") && source.baseUrl.isNotBlank() -> "${source.baseUrl}$coverUrl"
+        else -> coverUrl
+    }
+    return ImageRequest.Builder(context)
+        .data(resolved.ifBlank { null })
+        .crossfade(true)
+        .apply {
+            if (resolved.startsWith("http")) {
+                setHeader("Referer", source.baseUrl)
+                setHeader("User-Agent", HttpClientProvider.userAgent)
+            }
+        }
+        .build()
+}
+
 @Composable
 fun TvAnimeDetailScreen(
     sourceName: String,
@@ -118,6 +142,7 @@ fun TvAnimeDetailScreen(
     onBack: () -> Unit,
     onPlayEpisode: (animeId: String, title: String, source: String, episodeNum: Int, coverUrl: String) -> Unit,
 ) {
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
     val source = AnimeSource.fromRaw(sourceName)
     val detailState by viewModel.selectedAnimeDetail.collectAsStateWithLifecycle()
@@ -165,7 +190,7 @@ fun TvAnimeDetailScreen(
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                 AsyncImage(
-                                    model = detail.coverUrl,
+                                    model = tvCoverRequest(context, detail.coverUrl, source),
                                     contentDescription = detail.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -372,7 +397,7 @@ fun TvManhwaDetailScreen(
     }
 }
 
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun TvAnimePlayerScreen(
     animeId: String,
@@ -411,6 +436,9 @@ fun TvAnimePlayerScreen(
     var playbackSpeed by remember(prefs.playbackSpeed) { mutableFloatStateOf(prefs.playbackSpeed.toFloat()) }
     var subtitleLang by remember(prefs.defaultSubtitleLang) { mutableStateOf(prefs.defaultSubtitleLang) }
 
+    val videoFocusRequester = remember { FocusRequester() }
+    val firstControlFocusRequester = remember { FocusRequester() }
+
     LaunchedEffect(episodeSlug, source, localEpisode, isOffline) {
         selectedServerIdx = 0
         activeEngine = preferredNativeEngine
@@ -421,6 +449,9 @@ fun TvAnimePlayerScreen(
 
     val servers = (serversState as? UiState.Success)?.data.orEmpty()
     val activeServer: VideoServerOption? = servers.getOrNull(selectedServerIdx)
+    val webEmbedAvailable = remember(servers, localEpisode) {
+        localEpisode == null && servers.any { !StreamExtractor.isDirectMediaPlaylistOrFile(it.embedUrl) }
+    }
 
     fun switchToFallbackServerOrEmbed(fromMpvError: Boolean = false) {
         val nextDirectIdx = servers.indices.firstOrNull { idx ->
@@ -595,20 +626,33 @@ fun TvAnimePlayerScreen(
 
     PlayerFullscreenEffect(isFullscreen)
 
+    LaunchedEffect(episodeSlug, showOverlay) {
+        if (showOverlay) {
+            firstControlFocusRequester.requestFocus()
+        } else {
+            videoFocusRequester.requestFocus()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
-                        Key.DirectionUp, Key.DirectionDown, Key.Menu -> {
-                            showOverlay = !showOverlay
+                        Key.Back -> {
+                            onBack()
                             true
                         }
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> {
-                            if (!showOverlay && activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
+                        Key.Menu -> {
+                            if (showOverlay) {
+                                showOverlay = false
+                                true
+                            } else false
+                        }
+                        Key.MediaPlayPause -> {
+                            if (activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
                                 if (activeEngine == com.example.ui.player.PlayerEngineMode.MPVRX) {
                                     mpvController.togglePlayPause()
                                 } else {
@@ -617,8 +661,8 @@ fun TvAnimePlayerScreen(
                                 true
                             } else false
                         }
-                        Key.DirectionLeft, Key.MediaRewind -> {
-                            if (!showOverlay && activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
+                        Key.MediaRewind -> {
+                            if (activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
                                 if (activeEngine == com.example.ui.player.PlayerEngineMode.MPVRX) {
                                     mpvController.seekBy(-10_000L)
                                 } else {
@@ -627,8 +671,8 @@ fun TvAnimePlayerScreen(
                                 true
                             } else false
                         }
-                        Key.DirectionRight, Key.MediaFastForward -> {
-                            if (!showOverlay && activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
+                        Key.MediaFastForward -> {
+                            if (activeEngine != com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
                                 if (activeEngine == com.example.ui.player.PlayerEngineMode.MPVRX) {
                                     mpvController.seekBy(10_000L)
                                 } else {
@@ -695,7 +739,29 @@ fun TvAnimePlayerScreen(
             }
         }
 
-        if (showOverlay && !isFullscreen) {
+        if (!showOverlay) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusRequester(videoFocusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.key) {
+                                Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
+                                Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> {
+                                    showOverlay = true
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
+                    .testTag("tv_player_video_focus"),
+            )
+        }
+
+        if (showOverlay) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -706,16 +772,21 @@ fun TvAnimePlayerScreen(
                     )
                     .padding(28.dp),
             ) {
-                Row(
+                Column(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column {
-                        Text(animeTitle, style = MaterialTheme.typography.headlineSmall, color = InkWhite)
-                        Text("${source.label} · Ep. $episodeNumber · ${strings.tvControlsHint}", style = MaterialTheme.typography.labelMedium, color = CyberCyan)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(animeTitle, style = MaterialTheme.typography.headlineSmall, color = InkWhite)
+                    Text(
+                        text = "${source.label} · Ep. $episodeNumber · D-Pad: Move · Center: Select · Menu: Hide controls",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CyberCyan,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         TvPillButton(
                             label = strings.engineMpvRx,
                             selected = activeEngine == com.example.ui.player.PlayerEngineMode.MPVRX,
@@ -736,15 +807,35 @@ fun TvAnimePlayerScreen(
                                 }
                             },
                         )
+                        if (webEmbedAvailable || activeEngine == com.example.ui.player.PlayerEngineMode.WEB_EMBED) {
+                            TvPillButton(
+                                label = strings.engineWebEmbed,
+                                selected = activeEngine == com.example.ui.player.PlayerEngineMode.WEB_EMBED,
+                                onClick = {
+                                    if (localEpisode == null) {
+                                        val embedIdx = servers.indexOfFirst { srv ->
+                                            !StreamExtractor.isDirectMediaPlaylistOrFile(srv.embedUrl)
+                                        }
+                                        if (embedIdx >= 0) selectedServerIdx = embedIdx
+                                        activeEngine = com.example.ui.player.PlayerEngineMode.WEB_EMBED
+                                    }
+                                },
+                            )
+                        }
                         TvActionSurface(
-                            label = "Fullscreen",
-                            icon = Icons.Filled.Fullscreen,
+                            label = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                            icon = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
                             accent = CyberCyan,
                             onClick = {
-                                isFullscreen = true
-                                showOverlay = false
+                                isFullscreen = !isFullscreen
+                                showOverlay = true
                             },
                             modifier = Modifier.testTag("tv_player_fullscreen_toggle"),
+                        )
+                        TvActionSurface(
+                            label = "Hide controls",
+                            accent = ElevatedSlate,
+                            onClick = { showOverlay = false },
                         )
                         TvActionSurface(label = "Back", icon = Icons.AutoMirrored.Filled.ArrowBack, accent = ElevatedSlate, onClick = onBack)
                     }
@@ -772,10 +863,10 @@ fun TvAnimePlayerScreen(
                         }
                     }
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TvActionSurface(
                             label = "-10s",
@@ -799,6 +890,7 @@ fun TvAnimePlayerScreen(
                                     if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                                 }
                             },
+                            modifier = Modifier.focusRequester(firstControlFocusRequester),
                         )
                         TvActionSurface(
                             label = "+10s",
@@ -851,29 +943,20 @@ fun TvAnimePlayerScreen(
                     }
 
                     if (activeEngine == com.example.ui.player.PlayerEngineMode.MPVRX) {
-                        Row(
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text("Anime4K:", style = MaterialTheme.typography.labelMedium, color = CyberCyan)
-                            listOf(
-                                com.example.ui.player.Anime4KMode.OFF,
-                                com.example.ui.player.Anime4KMode.A,
-                                com.example.ui.player.Anime4KMode.B,
-                                com.example.ui.player.Anime4KMode.C,
-                                com.example.ui.player.Anime4KMode.A_PLUS,
-                                com.example.ui.player.Anime4KMode.B_PLUS,
-                                com.example.ui.player.Anime4KMode.ARTCNN,
-                            ).forEach { mode ->
+                            com.example.ui.player.Anime4KMode.entries.forEach { mode ->
                                 TvPillButton(
                                     label = mode.shortLabel,
                                     selected = filterConfig.mode == mode,
                                     onClick = { filterConfig = filterConfig.copy(mode = mode) },
                                 )
                             }
-                            if (filterConfig.mode != com.example.ui.player.Anime4KMode.OFF &&
-                                filterConfig.mode != com.example.ui.player.Anime4KMode.ARTCNN
-                            ) {
+                            if (filterConfig.mode != com.example.ui.player.Anime4KMode.OFF) {
                                 com.example.ui.player.Anime4KQuality.entries.forEach { q ->
                                     TvPillButton(
                                         label = q.suffix,
@@ -881,12 +964,31 @@ fun TvAnimePlayerScreen(
                                         onClick = { filterConfig = filterConfig.copy(quality = q) },
                                     )
                                 }
+                                TvPillButton(
+                                    label = strings.filterDarken,
+                                    selected = filterConfig.darken,
+                                    onClick = { filterConfig = filterConfig.copy(darken = !filterConfig.darken) },
+                                )
+                                TvPillButton(
+                                    label = strings.filterThin,
+                                    selected = filterConfig.thin,
+                                    onClick = { filterConfig = filterConfig.copy(thin = !filterConfig.thin) },
+                                )
+                                TvPillButton(
+                                    label = strings.filterDeblur,
+                                    selected = filterConfig.deblur,
+                                    onClick = { filterConfig = filterConfig.copy(deblur = !filterConfig.deblur) },
+                                )
                             }
                         }
                     }
 
                     if (servers.isNotEmpty() && localEpisode == null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             servers.forEachIndexed { idx, srv ->
                                 TvPillButton(
                                     label = srv.serverName,
@@ -907,21 +1009,6 @@ fun TvAnimePlayerScreen(
             }
         }
 
-        if (isFullscreen && showOverlay) {
-            TvActionSurface(
-                label = "Exit fullscreen",
-                icon = Icons.Filled.FullscreenExit,
-                accent = CyberCyan,
-                onClick = {
-                    isFullscreen = false
-                    showOverlay = true
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(28.dp)
-                    .testTag("tv_player_fullscreen_toggle"),
-            )
-        }
     }
 }
 
@@ -945,26 +1032,56 @@ fun TvManhwaReaderScreen(
     val pages = (pagesState as? UiState.Success)?.data.orEmpty()
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
+    val pageFocusRequester = remember { FocusRequester() }
+    var pageFocused by remember { mutableStateOf(true) }
+    var showControls by remember(chapterId) { mutableStateOf(true) }
+
+    fun movePage(delta: Int): Boolean {
+        if (pages.isEmpty()) return false
+        return if (prefs.parsedReaderDirection == ReaderDirection.PAGED) {
+            val target = pagerState.currentPage + delta
+            if (target in pages.indices) {
+                scope.launch { pagerState.animateScrollToPage(target) }
+                true
+            } else false
+        } else {
+            val target = listState.firstVisibleItemIndex + delta
+            if (target in pages.indices) {
+                scope.launch { listState.animateScrollToItem(target) }
+                true
+            } else false
+        }
+    }
+
+    LaunchedEffect(chapterId) {
+        pageFocusRequester.requestFocus()
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianBg)
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && pages.isNotEmpty()) {
+                if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
-                        Key.DirectionRight -> {
-                            if (prefs.parsedReaderDirection == ReaderDirection.PAGED && pagerState.currentPage < pages.lastIndex) {
-                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        Key.Back -> {
+                            onBack()
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                            if (pageFocused) {
+                                showControls = !showControls
                                 true
                             } else false
                         }
                         Key.DirectionLeft -> {
-                            if (prefs.parsedReaderDirection == ReaderDirection.PAGED && pagerState.currentPage > 0) {
-                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                                true
-                            } else false
+                            if (prefs.parsedReaderDirection == ReaderDirection.PAGED) movePage(-1) else false
                         }
+                        Key.DirectionRight -> {
+                            if (prefs.parsedReaderDirection == ReaderDirection.PAGED) movePage(1) else false
+                        }
+                        Key.DirectionUp -> movePage(-1)
+                        Key.DirectionDown -> movePage(1)
                         else -> false
                     }
                 } else false
@@ -982,21 +1099,30 @@ fun TvManhwaReaderScreen(
                 Text(manhwaTitle, style = MaterialTheme.typography.titleLarge, color = InkWhite)
                 Text("Ch. $chapterNumber · ${pages.size} pages", style = MaterialTheme.typography.labelMedium, color = CyberCyan)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvActionSurface(
-                    label = prefs.parsedReaderDirection.name,
-                    icon = Icons.Filled.SwapHoriz,
-                    accent = CyberCyan,
-                    onClick = {
-                        val next = if (prefs.parsedReaderDirection == ReaderDirection.VERTICAL) ReaderDirection.PAGED else ReaderDirection.VERTICAL
-                        viewModel.updatePlaybackSettings(prefs.playbackSpeed, prefs.defaultSubtitleLang, prefs.subtitleFontScale, next)
-                    },
-                )
-                TvActionSurface(label = "Back", icon = Icons.AutoMirrored.Filled.ArrowBack, accent = ObsidianBg, onClick = onBack)
+            if (showControls) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvActionSurface(
+                        label = prefs.parsedReaderDirection.name,
+                        icon = Icons.Filled.SwapHoriz,
+                        accent = CyberCyan,
+                        onClick = {
+                            val next = if (prefs.parsedReaderDirection == ReaderDirection.VERTICAL) ReaderDirection.PAGED else ReaderDirection.VERTICAL
+                            viewModel.updatePlaybackSettings(prefs.playbackSpeed, prefs.defaultSubtitleLang, prefs.subtitleFontScale, next)
+                        },
+                    )
+                    TvActionSurface(label = "Back", icon = Icons.AutoMirrored.Filled.ArrowBack, accent = ObsidianBg, onClick = onBack)
+                }
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(pageFocusRequester)
+                .focusable()
+                .onFocusChanged { pageFocused = it.isFocused },
+            contentAlignment = Alignment.Center,
+        ) {
             when (val state = pagesState) {
                 is UiState.Loading -> CircularProgressIndicator(color = CyberCyan)
                 is UiState.Error -> Text(state.message, color = ErrorRose)
