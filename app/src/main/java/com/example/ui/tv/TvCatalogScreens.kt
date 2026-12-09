@@ -61,6 +61,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.example.model.AnimeFilterOption
+import com.example.data.remote.isXtreamConfigured
 import com.example.model.AnimeSource
 import com.example.model.AppLanguage
 import com.example.ui.components.TvCatalogFilterPanel
@@ -117,7 +118,8 @@ fun TvAnimeCatalogScreen(
                             AnimeSource.ANIMEFLV,
                             AnimeSource.TIOANIME,
                             AnimeSource.JKANIME,
-                        ).forEach { source ->
+                        ).let { if (isXtreamConfigured) it + AnimeSource.EXPERIMENTAL else it }
+                            .forEach { source ->
                             TvPillButton(
                                 label = source.label,
                                 selected = selectedSource == source,

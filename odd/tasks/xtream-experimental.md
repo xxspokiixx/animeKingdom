@@ -1,0 +1,32 @@
+# Xtream Experimental source
+
+Objective: add an optional "Experimental" anime source backed by the user's Xtream Codes account; credentials exist only in the user's local build.
+
+## Specs
+
+S1. User request (verbatim): "tengo un xtream code (user, pass, url) y contiene canales en vivo, peliculas y series, en los 3 hay cosas de anime, podriamos extraerlos en una categoria 'experimental'?" Acceptance: an EXPERIMENTAL source lists anime-looking live channels, movies and series from the Xtream account, opens their detail, and plays their direct stream URLs.
+
+S2. User decision (verbatim answer to the credentials question): "Solo en mi build local". Acceptance: URL/user/password are read from `local.properties` into `BuildConfig` fields with empty defaults; the published CI release contains no credentials; nothing secret is committed. The Experimental chip is shown only when all three values are present.
+
+## Tasks
+
+T1 [S1,S2] route: inline | status: done | commit: pending | Enum entry, BuildConfig fields, credential gating in phone and TV source chips.
+T2 [S1] route: inline | status: done | commit: pending | `XtreamClient` with catalog/detail/server mapping and anime heuristics.
+T3 [S1] route: inline | status: done | commit: pending | `MediaRepository` dispatch for the new source.
+T4 [S1,S2] route: inline | status: done | commit: pending | Local JUnit tests, README note, build and verification.
+
+## Log
+
+L1. User request (verbatim): "tengo un xtream code (user, pass, url) y contiene canales en vivo, peliculas y series, en los 3 hay cosas de anime, podriamos extraerlos en una categoria 'experimental'?"
+
+L2. User chose "Solo en mi build local" for credential handling. Decision: `local.properties` keys `xtream.url`, `xtream.user`, `xtream.password` become `BuildConfig.XTREAM_URL/USER/PASSWORD`, defaulting to empty strings so CI releases ship no credentials. `local.properties` is already gitignored.
+
+L3. Integration map from exploration: add `AnimeSource.EXPERIMENTAL`; phone chips in `DiscoverAnimeScreen.kt:232-247` and TV chips in `TvCatalogScreens.kt:116-127`; five `when` blocks in `MediaRepository.kt:68-121` currently fall back to AnimeFLV and need explicit branches; `VideoServerOption.directStreamUrl` is sufficient for MPVRX/ExoPlayer playback; `android:usesCleartextTraffic="true"` already permits http Xtream URLs.
+
+L7. Live account verification (2026-12-09): the user supplied credentials for a temporary local `local.properties` (gitignored, never committed). A temporary JUnit smoke test called the real `XtreamClient` and found 328 anime-filtered entries: 17 live, 109 movies, 202 series; the first detail resolved to a real episode and a stream URL on the provider host. A direct curl request to that live stream returned HTTP 200 `video/mp2t` after one redirect. The temporary test file was deleted; only the six offline tests remain. Credentials remain only in the local gitignored file; CI builds still compile empty `BuildConfig` fields.
+
+L5. Implementation: `XtreamClient` reads `BuildConfig.XTREAM_*`, calls `player_api.php` for live/VOD/series categories and streams, filters by anime keywords in title or category, maps each entry to an `AnimeItem` whose id is an `xtream|kind|...` slug, resolves series episodes into numbered slugs, and returns a `VideoServerOption` with a direct `http(s)://.../{live|movie|series}/...` URL. The EXPERIMENTAL chip is added to phone and TV catalog only when all three fields are nonblank. README documents the three `local.properties` keys. No ADB or live Xtream call was made because no credentials were provided.
+
+L6. Verification (2026-12-09, JDK 21): `:app:testDebugUnitTest :app:assembleDebug` = BUILD SUCCESSFUL, 64/64 tests (6 new `XtreamClientTest` cases), 0 failures. Generated `BuildConfig.java` contains `XTREAM_URL = ""`, `XTREAM_USER = ""`, `XTREAM_PASSWORD = ""`, confirming no credentials are compiled into this build. Compile fixes: nullable `title` extension call and a test fixture that put a non-anime title inside an Anime category.
+
+L4. Assumption: because Xtream has no reliable anime tag, the source includes live/movie/series entries whose category name or title matches an anime-related keyword list (anime, manga, donghua, japon/japanese, animado/animation). This is a heuristic, not authoritative metadata.
