@@ -60,6 +60,7 @@ import com.example.model.AppLanguage
 import com.example.model.ContentRating
 import com.example.security.BiometricAuthHelper
 import com.example.security.GoogleAuthManager
+import com.example.ui.components.XtreamCredentialsDialog
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 
@@ -78,6 +79,7 @@ fun SecuritySettingsScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
 
     var showSetupPinDialog by remember { mutableStateOf(false) }
+    var showXtreamDialog by remember { mutableStateOf(false) }
     var pendingParentalEnable by remember { mutableStateOf(false) }
     var pendingMaxRating by remember { mutableStateOf(prefs.parsedMaxRating) }
     var biometricNotice by remember { mutableStateOf<String?>(null) }
@@ -367,6 +369,35 @@ fun SecuritySettingsScreen(
                 }
             }
         }
+
+        // Xtream Experimental credentials (per device)
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Xtream Experimental", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Enter Xtream URL, user and password for this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = { showXtreamDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("xtream_settings_button"),
+                    ) {
+                        Text("Xtream Experimental")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showXtreamDialog) {
+        XtreamCredentialsDialog(onDismiss = { showXtreamDialog = false })
     }
 
     if (showSetupPinDialog) {

@@ -6,11 +6,17 @@ import coil.ImageLoaderFactory
 import com.example.data.remote.BROWSER_USER_AGENT
 import com.example.data.remote.HttpClientProvider
 import com.example.data.remote.MANHWAWEB_REFERER
+import com.example.data.remote.XtreamConfigStore
 import com.example.data.remote.needsManhwaWebReferer
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 
 class KuroStreamApplication : Application(), ImageLoaderFactory {
+
+    override fun onCreate() {
+        super.onCreate()
+        XtreamConfigStore.bind(applicationContext)
+    }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient(
