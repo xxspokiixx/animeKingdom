@@ -59,7 +59,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,16 +125,21 @@ fun ManhwaReaderScreen(
         }
     }
 
+    val density = LocalDensity.current
+    val scrollStepPx = with(density) { (LocalConfiguration.current.screenHeightDp * 0.28f).dp.toPx() }
+
     val movePage: (Int) -> Boolean = { delta ->
         if (pages.isEmpty()) {
             false
         } else if (prefs.parsedReaderDirection == ReaderDirection.VERTICAL) {
-            val target = listState.firstVisibleItemIndex + delta
-            if (target in 0..pages.lastIndex) {
-                scope.launch { listState.scrollToItem(target) }
-                true
-            } else {
+            // Short scroll increments keep the remote comfortable for reading.
+            if (delta > 0 && !listState.canScrollForward) {
                 false
+            } else if (delta < 0 && !listState.canScrollBackward) {
+                false
+            } else {
+                scope.launch { listState.scroll { scrollBy(delta * scrollStepPx) } }
+                true
             }
         } else {
             val target = pagerState.currentPage + delta
