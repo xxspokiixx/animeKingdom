@@ -134,11 +134,25 @@ class XtreamClient {
         requireConfig()
         val creds = credentials
         val root = creds.url.trim().trimEnd('/')
+        // get_vod_streams often omits the container extension; get_vod_info has it.
+        val parts = episodeSlug.split('|')
+        val resolvedSlug = when {
+            episodeSlug.startsWith("$XTREAM|$STREAM_VOD|") -> {
+                val extension = fetchVodExtension(parts.getOrNull(2).orEmpty())
+                "$XTREAM|$STREAM_VOD|${parts.getOrNull(2).orEmpty()}|${safeExtension(extension)}"
+            }
+            // The player recreates a slug as "<animeId>-<episodeNumber>".
+            episodeSlug.startsWith("$XTREAM|$STREAM_SERIES|") && parts.size == 3 -> {
+                val (seriesId, number) = splitSeriesSlug(parts[2]) ?: parts[2] to null
+                resolveSeriesEpisode(seriesId, number) ?: episodeSlug
+            }
+            else -> episodeSlug
+        }
         val streamUrl = buildStreamUrl(
             root,
             creds.user.trim(),
             creds.password.trim(),
-            episodeSlug,
+            resolvedSlug,
         ) ?: throw IllegalArgumentException("Unsupported Xtream episode: $episodeSlug")
         return listOf(
             VideoServerOption(
@@ -151,6 +165,23 @@ class XtreamClient {
             ),
         )
     }
+
+    internal fun splitSeriesSlug(raw: String): Pair<String, Int?>? {
+        val separator = raw.lastIndexOf('-')
+        if (separator <= 0 || separator == raw.lastIndex) return null
+        return raw.substring(0, separator) to raw.substring(separator + 1).toIntOrNull()
+    }
+
+    private suspend fun resolveSeriesEpisode(seriesId: String, number: Int?): String? {
+        if (number == null) return null
+        val info = fetchObject("get_series_info", "series_id" to seriesId)
+        return parseSeriesEpisodes(info, seriesId).firstOrNull { it.episodeNumber == number }?.episodeSlug
+    }
+
+    private suspend fun fetchVodExtension(vodId: String): String? =
+        fetchObject("get_vod_info", "vod_id" to vodId)
+            .jsonObject["movie_data"]?.jsonObject?.get("container_extension")
+            ?.jsonPrimitive?.content?.trim()
 
     private suspend fun fetchCategories(): Map<String, String> {
         val result = mutableMapOf<String, String>()
@@ -217,10 +248,11 @@ class XtreamClient {
                 val obj = element as? JsonObject ?: return@mapNotNull null
                 val number = obj["episode_num"]?.jsonPrimitive?.content?.toIntOrNull()
                     ?: return@mapNotNull null
-                val season = obj["season"]?.jsonPrimitive?.content?.trim().orEmpty()
-                    .ifBlank { "1" }
+                // Xtream serves an episode by its own id, not by series/season/number.
+                val episodeId = obj["id"]?.jsonPrimitive?.content?.trim()
+                    ?: return@mapNotNull null
                 val ext = safeExtension(obj["container_extension"]?.jsonPrimitive?.content)
-                val slug = "$XTREAM|$STREAM_SERIES|$seriesId|$season|$number|$ext"
+                val slug = "$XTREAM|$STREAM_SERIES|$episodeId|$ext"
                 EpisodeSummary(
                     episodeNumber = number,
                     episodeSlug = slug,
@@ -249,10 +281,8 @@ class XtreamClient {
             STREAM_VOD -> if (parts.size >= 4) {
                 "$root/movie/$credentials/${parts[2]}.${safeExtension(parts[3])}"
             } else null
-            STREAM_SERIES -> if (parts.size >= 6) {
-                val season = parts[3].toIntOrNull() ?: return null
-                val episode = parts[4].toIntOrNull() ?: return null
-                "$root/series/$credentials/${parts[2]}/$season/$episode.${safeExtension(parts[5])}"
+            STREAM_SERIES -> if (parts.size >= 4) {
+                "$root/series/$credentials/${parts[2]}.${safeExtension(parts[3])}"
             } else null
             else -> null
         }
