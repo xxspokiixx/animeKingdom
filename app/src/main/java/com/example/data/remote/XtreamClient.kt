@@ -52,15 +52,16 @@ class XtreamClient {
     ): List<AnimeItem> {
         requireConfig()
         val categories = fetchCategories()
-        val live = parseStreamItems(
-            fetchArray("get_live_streams"), categories, STREAM_LIVE, category,
-        )
-        val movies = parseStreamItems(
-            fetchArray("get_vod_streams"), categories, STREAM_VOD, category,
-        )
-        val series = parseStreamItems(
-            fetchArray("get_series"), categories, STREAM_SERIES, category,
-        )
+        val kind = kindForCategory(category)
+        val live = if (kind == null || kind == STREAM_LIVE) {
+            parseStreamItems(fetchArray("get_live_streams"), categories, STREAM_LIVE)
+        } else emptyList()
+        val movies = if (kind == null || kind == STREAM_VOD) {
+            parseStreamItems(fetchArray("get_vod_streams"), categories, STREAM_VOD)
+        } else emptyList()
+        val series = if (kind == null || kind == STREAM_SERIES) {
+            parseStreamItems(fetchArray("get_series"), categories, STREAM_SERIES)
+        } else emptyList()
         return (live + movies + series).let { items ->
             if (genre.isNullOrBlank()) items else items.filter {
                 it.title.contains(genre, ignoreCase = true)
@@ -74,7 +75,15 @@ class XtreamClient {
             .filter { it.title.contains(query.trim(), ignoreCase = true) }
     }
 
+    // The three Xtream sections are tabs, not filter-panel options.
     fun fetchFilters(): AnimeCatalogFilters = AnimeCatalogFilters()
+
+    internal fun kindForCategory(value: String?): String? = when (value?.trim()?.lowercase()) {
+        "live" -> STREAM_LIVE
+        "movies", "movie" -> STREAM_VOD
+        "series" -> STREAM_SERIES
+        else -> null
+    }
 
     suspend fun fetchDetail(slug: String): AnimeDetail {
         requireConfig()
@@ -209,7 +218,14 @@ class XtreamClient {
         val root = base.trim().trimEnd('/')
         val credentials = "${encode(user)}/${encode(password)}"
         return when (parts[1]) {
-            STREAM_LIVE -> "$root/live/$credentials/${parts[2]}.ts"
+            STREAM_LIVE -> {
+                // Some providers publish duplicated live ids like "203934-1" whose
+                // "-1" variant returns 404; the base id is the playable stream.
+                val streamId = parts[2].let {
+                    if (it.matches(Regex("\\d+-\\d+"))) it.substringBefore('-') else it
+                }
+                "$root/live/$credentials/$streamId.ts"
+            }
             STREAM_VOD -> if (parts.size >= 4) {
                 "$root/movie/$credentials/${parts[2]}.${safeExtension(parts[3])}"
             } else null

@@ -241,7 +241,8 @@ class KuroStreamViewModel(
 
     fun selectAnimeSource(source: AnimeSource) {
         _selectedAnimeSource.value = source
-        _selectedAnimeCategory.value = ""
+        // Xtream has its own tabs; Live is the default so only one section loads.
+        _selectedAnimeCategory.value = if (source == AnimeSource.EXPERIMENTAL) "Live" else ""
         _selectedAnimeGenre.value = ""
         _selectedAnimeStatus.value = ""
         _selectedAnimeSort.value = ""

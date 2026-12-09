@@ -76,6 +76,15 @@ class XtreamClientTest {
     }
 
     @Test
+    fun `subcategories map to stream kinds without filter options`() {
+        assertEquals(XtreamClient.STREAM_LIVE, client.kindForCategory("Live"))
+        assertEquals(XtreamClient.STREAM_VOD, client.kindForCategory("Movies"))
+        assertEquals(XtreamClient.STREAM_SERIES, client.kindForCategory("series"))
+        assertNull(client.kindForCategory(null))
+        assertTrue(client.fetchFilters().categories.isEmpty())
+    }
+
+    @Test
     fun `direct stream urls are built for live vod and series`() {
         val base = "http://provider.example:8080"
         assertEquals(
@@ -89,6 +98,10 @@ class XtreamClientTest {
         assertEquals(
             "http://provider.example:8080/series/user/pass/77/1/2.mkv",
             client.buildStreamUrl(base, "user", "pass", "xtream|series|77|1|2|mkv"),
+        )
+        assertEquals(
+            "http://provider.example:8080/live/user/pass/203934.ts",
+            client.buildStreamUrl(base, "user", "pass", "xtream|live|203934-1"),
         )
         assertNull(client.buildStreamUrl(base, "user", "pass", "animeflv|episode|1"))
     }

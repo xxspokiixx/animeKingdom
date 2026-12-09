@@ -256,6 +256,19 @@ fun DiscoverAnimeScreen(
                     }
                 }
 
+                if (isXtreamConfigured && selectedSource == AnimeSource.EXPERIMENTAL) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Live", "Movies", "Series").forEach { tab ->
+                            FilterChip(
+                                selected = selectedAnimeCategory == tab,
+                                onClick = { viewModel.selectAnimeCategory(tab) },
+                                label = { Text(tab) },
+                                modifier = Modifier.testTag("xtream_tab_$tab"),
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
