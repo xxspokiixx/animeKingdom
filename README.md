@@ -2,8 +2,6 @@
 
 Dark-mode anime and manhwa hub for **Android and Android TV** (Jetpack Compose, Kotlin, API 24+).
 
-[![Built with Gentle-AI](https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/docs/assets/brand/built-with-gentle-ai.png)](https://github.com/Gentleman-Programming/gentle-ai)
-
 ## Features
 
 ### Catalogs
@@ -49,38 +47,6 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.12.1"
 A local `google-services.json` and `debug.keystore` are required to build. Debug builds include a
 `BuildConfig.DEBUG`-gated guest session so catalogs and players can be exercised without a Google
 sign-in; release builds keep the normal sign-in gate.
-
-### Google sign-in setup
-
-Google Identity Services requires the signing certificate fingerprint to be registered in the
-Firebase project. These **SHA-1** fingerprints are already registered for
-`com.aistudio.kurostream.mwxkqt`:
-
-- Release APKs built by CI: `6C:76:98:A4:14:BB:DF:6C:B6:47:87:5F:83:64:02:70:D7:6D:94:5D`
-- Local debug builds: `57:C9:D7:2F:1B:F1:02:FD:C4:3C:6D:37:0C:E7:5B:43:BC:31:58:F9`
-
-Without a matching fingerprint, selecting a Google account fails with `Account reauth failed`.
-If the signing key is ever rotated, add the new fingerprint under *Firebase console → Project
-settings → Your apps → Android → SHA certificate fingerprints → Add fingerprint*. Provide the real
-config through the `GOOGLE_SERVICES_BASE64` repository secret so CI builds use it; the file is
-gitignored and must never be committed.
-
-Release builds use R8 minification, resource shrinking, English/Spanish-only resources and ABI-split
-APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, plus universal):
-
-```powershell
-$env:KEYSTORE_PATH = "...\release.jks"
-$env:STORE_PASSWORD = "..."
-$env:KEY_PASSWORD = "..."
-$env:KEY_ALIAS = "upload"
-.\gradlew.bat :app:assembleRelease
-```
-
-## Tests and device verification
-
-`:app:testDebugUnitTest` runs 49 JVM tests covering source parsers, pagination URLs, filter mapping,
-challenge detection and the shared source contract. Functional verification is performed on a
-connected ADB device with `uiautomator dump` and screenshots.
 
 ## Releases
 
