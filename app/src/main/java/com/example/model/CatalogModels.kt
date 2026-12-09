@@ -51,6 +51,7 @@ data class AnimeDetail(
     val source: String,
     val adultRated: Boolean,
     val episodes: List<EpisodeSummary>,
+    val tags: List<String> = emptyList(),
 )
 
 @Serializable

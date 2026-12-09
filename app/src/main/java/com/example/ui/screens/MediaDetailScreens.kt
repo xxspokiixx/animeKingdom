@@ -188,14 +188,17 @@ fun AnimeDetailScreen(
                                 }
                             }
 
-                            if (detail.genres.isNotEmpty()) {
+                            if (detail.tags.isNotEmpty() || detail.genres.isNotEmpty()) {
                                 item {
+                                    val tags = (detail.tags + detail.genres).distinct().take(8)
+                                    Text("Tags", style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.height(4.dp))
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        detail.genres.forEach { genre ->
-                                            AssistChip(onClick = {}, label = { Text(genre) })
+                                        tags.forEach { tag ->
+                                            AssistChip(onClick = {}, label = { Text(tag) })
                                         }
                                     }
                                 }
