@@ -22,15 +22,33 @@ val isXtreamConfigured: Boolean
 class XtreamClient {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    val isConfigured: Boolean get() = isXtreamConfigured
+    val isConfigured: Boolean get() = resolvedCredentials() != null
+
+    private fun resolvedCredentials(): XtreamCredentials? {
+        val stored = XtreamConfigStore.load()
+        if (stored != null && listOf(stored.url, stored.user, stored.password).all { it.isNotBlank() }) {
+            return stored
+        }
+        val fromBuild = XtreamCredentials(
+            BuildConfig.XTREAM_URL,
+            BuildConfig.XTREAM_USER,
+            BuildConfig.XTREAM_PASSWORD,
+        )
+        return fromBuild.takeIf { c -> listOf(c.url, c.user, c.password).all { it.isNotBlank() } }
+    }
+
+    private val credentials: XtreamCredentials
+        get() = resolvedCredentials()
+            ?: error("Xtream credentials are not configured in this local build")
 
     private val baseUrl: String
-        get() = BuildConfig.XTREAM_URL.trim().trimEnd('/')
+        get() = credentials.url.trim().trimEnd('/')
 
     private fun api(action: String, vararg extra: Pair<String, String>): String {
+        val creds = credentials
         val query = buildList {
-            add("username" to BuildConfig.XTREAM_USER.trim())
-            add("password" to BuildConfig.XTREAM_PASSWORD.trim())
+            add("username" to creds.user.trim())
+            add("password" to creds.password.trim())
             add("action" to action)
             addAll(extra)
         }.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
@@ -114,19 +132,21 @@ class XtreamClient {
 
     suspend fun fetchEpisodeServers(episodeSlug: String): List<VideoServerOption> {
         requireConfig()
+        val creds = credentials
+        val root = creds.url.trim().trimEnd('/')
         val streamUrl = buildStreamUrl(
-            baseUrl,
-            BuildConfig.XTREAM_USER.trim(),
-            BuildConfig.XTREAM_PASSWORD.trim(),
+            root,
+            creds.user.trim(),
+            creds.password.trim(),
             episodeSlug,
         ) ?: throw IllegalArgumentException("Unsupported Xtream episode: $episodeSlug")
         return listOf(
             VideoServerOption(
                 serverName = "Xtream",
                 audioLang = "Original",
-                embedUrl = baseUrl,
+                embedUrl = root,
                 directStreamUrl = streamUrl,
-                streamReferer = baseUrl,
+                streamReferer = root,
                 streamMimeType = mimeTypeFor(streamUrl),
             ),
         )

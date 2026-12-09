@@ -4,6 +4,13 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      subrelease:
+        description: 'Build a secret-free experimental pre-release'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -14,7 +21,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +36,10 @@ jobs:
 
       - name: Compute next version
         shell: bash
+        env:
+          SUBRELEASE: ${{ inputs.subrelease }}
         run: |
-          latest="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
+          latest="$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-exp' | head -n1 || true)"
           if [ -z "$latest" ]; then
             version="0.1"
           else
@@ -40,6 +49,14 @@ jobs:
             version="${major}.${minor}.$((patch + 1))"
           fi
           code="$(git rev-list --count HEAD)"
+          if [ "$SUBRELEASE" = "true" ]; then
+            suffix="$(git tag --list "v${version}-exp*" | wc -l)"
+            suffix=$((suffix + 1))
+            version="${version}-exp${suffix}"
+            code=$((code * 10 + suffix))
+            echo "XP_SUBRELEASE=true" >> "$GITHUB_ENV"
+          fi
+          echo "SUBRELEASE=$SUBRELEASE" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "TAG=v$version" >> "$GITHUB_ENV"
@@ -137,7 +154,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.TAG }}
           VERSION: ${{ env.VERSION }}
+          SUBRELEASE: ${{ env.SUBRELEASE }}
         run: |
-          gh release create "$TAG" artifacts/* \
-            --title "KuroStream v${VERSION}" \
-            --generate-notes
+          if [ "$SUBRELEASE" = "true" ]; then
+            gh release create "$TAG" artifacts/* \
+              --title "KuroStream v${VERSION} (experimental)" \
+              --generate-notes --prerelease
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "KuroStream v${VERSION}" \
+              --generate-notes
+          fi

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -61,10 +62,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.example.model.AnimeFilterOption
-import com.example.data.remote.isXtreamConfigured
+import com.example.data.remote.hasXtreamCredentials
+import com.example.data.remote.isXtreamVisible
 import com.example.model.AnimeSource
 import com.example.model.AppLanguage
 import com.example.ui.components.TvCatalogFilterPanel
+import com.example.ui.components.XtreamCredentialsDialog
 import com.example.model.MediaType
 import com.example.ui.screens.CloudflareVerificationDialog
 import com.example.ui.theme.CyberCyan
@@ -86,6 +89,7 @@ fun TvAnimeCatalogScreen(
     onOpenAnime: (source: String, slug: String) -> Unit,
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val selectedSource by viewModel.selectedAnimeSource.collectAsStateWithLifecycle()
     val animeFilters by viewModel.animeFilters.collectAsStateWithLifecycle()
     val selectedAnimeCategory by viewModel.selectedAnimeCategory.collectAsStateWithLifecycle()
@@ -100,6 +104,7 @@ fun TvAnimeCatalogScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var activeVerifyUrl by remember { mutableStateOf<String?>(null) }
+    var showXtreamDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 20.dp),
@@ -118,18 +123,24 @@ fun TvAnimeCatalogScreen(
                             AnimeSource.ANIMEFLV,
                             AnimeSource.TIOANIME,
                             AnimeSource.JKANIME,
-                        ).let { if (isXtreamConfigured) it + AnimeSource.EXPERIMENTAL else it }
+                        ).let { if (isXtreamVisible(context)) it + AnimeSource.EXPERIMENTAL else it }
                             .forEach { source ->
                             TvPillButton(
                                 label = source.label,
                                 selected = selectedSource == source,
-                                onClick = { viewModel.selectAnimeSource(source) },
+                                onClick = {
+                                    if (source == AnimeSource.EXPERIMENTAL && !hasXtreamCredentials(context)) {
+                                        showXtreamDialog = true
+                                    } else {
+                                        viewModel.selectAnimeSource(source)
+                                    }
+                                },
                                 modifier = Modifier.testTag("tv_source_${source.name}"),
                             )
                         }
                     }
 
-                    if (isXtreamConfigured && selectedSource == AnimeSource.EXPERIMENTAL) {
+                    if (isXtreamVisible(context) && selectedSource == AnimeSource.EXPERIMENTAL) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("Live", "Movies", "Series").forEach { tab ->
                                 TvPillButton(
@@ -353,6 +364,15 @@ fun TvAnimeCatalogScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showXtreamDialog) {
+        KuroStreamTheme {
+            XtreamCredentialsDialog(
+                onDismiss = { showXtreamDialog = false },
+                onSaved = { viewModel.selectAnimeSource(AnimeSource.EXPERIMENTAL) },
+            )
         }
     }
 
@@ -743,6 +763,7 @@ fun TvSettingsScreen(
     val strings = LocalAppStrings.current
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    var showXtreamDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 20.dp),
@@ -844,6 +865,36 @@ fun TvSettingsScreen(
                     }
                 }
             }
+        }
+
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ElevatedSlate)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Xtream Experimental", style = MaterialTheme.typography.titleLarge, color = InkWhite)
+                Text(
+                    "Enter Xtream URL, user and password for this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedSlateText,
+                )
+                TvPillButton(
+                    label = "Xtream Experimental",
+                    selected = false,
+                    onClick = { showXtreamDialog = true },
+                    modifier = Modifier.testTag("tv_xtream_settings_button"),
+                )
+            }
+        }
+    }
+
+    if (showXtreamDialog) {
+        KuroStreamTheme {
+            XtreamCredentialsDialog(onDismiss = { showXtreamDialog = false })
         }
     }
 }

@@ -36,6 +36,10 @@ android {
     buildConfigField("String", "XTREAM_USER", xtreamField("xtream.user"))
     buildConfigField("String", "XTREAM_PASSWORD", xtreamField("xtream.password"))
 
+    // Opt-in for the experimental subrelease; credentials are never embedded here.
+    val xpSubrelease = System.getenv("XP_SUBRELEASE")?.equals("true", ignoreCase = true) ?: false
+    buildConfigField("boolean", "XP_SUBRELEASE", xpSubrelease.toString())
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -148,6 +152,7 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.androidx.biometric)
+  implementation(libs.androidx.security.crypto)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.exoplayer.hls)
   implementation(libs.androidx.media3.ui)

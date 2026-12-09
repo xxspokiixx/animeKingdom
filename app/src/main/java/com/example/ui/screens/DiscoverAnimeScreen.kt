@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -81,8 +82,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.remote.HttpClientProvider
-import com.example.data.remote.isXtreamConfigured
+import com.example.data.remote.hasXtreamCredentials
+import com.example.data.remote.isXtreamVisible
 import com.example.ui.components.CatalogFilterPanel
+import com.example.ui.components.XtreamCredentialsDialog
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.example.ui.viewmodel.UiState
@@ -94,6 +97,7 @@ fun DiscoverAnimeScreen(
     onOpenAnime: (source: String, slug: String) -> Unit,
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val selectedSource by viewModel.selectedAnimeSource.collectAsStateWithLifecycle()
     val animeFilters by viewModel.animeFilters.collectAsStateWithLifecycle()
     val selectedAnimeCategory by viewModel.selectedAnimeCategory.collectAsStateWithLifecycle()
@@ -117,6 +121,7 @@ fun DiscoverAnimeScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var activeVerifyUrl by remember { mutableStateOf<String?>(null) }
+    var showXtreamDialog by remember { mutableStateOf(false) }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 156.dp),
@@ -234,11 +239,17 @@ fun DiscoverAnimeScreen(
                             AnimeSource.ANIMEFLV,
                             AnimeSource.TIOANIME,
                             AnimeSource.JKANIME,
-                        ).let { if (isXtreamConfigured) it + AnimeSource.EXPERIMENTAL else it }
+                        ).let { if (isXtreamVisible(context)) it + AnimeSource.EXPERIMENTAL else it }
                             .forEach { source ->
                             FilterChip(
                                 selected = selectedSource == source,
-                                onClick = { viewModel.selectAnimeSource(source) },
+                                onClick = {
+                                    if (source == AnimeSource.EXPERIMENTAL && !hasXtreamCredentials(context)) {
+                                        showXtreamDialog = true
+                                    } else {
+                                        viewModel.selectAnimeSource(source)
+                                    }
+                                },
                                 label = { Text(source.label) },
                                 modifier = Modifier.testTag("source_chip_${source.name}"),
                                 colors = FilterChipDefaults.filterChipColors(
@@ -256,7 +267,7 @@ fun DiscoverAnimeScreen(
                     }
                 }
 
-                if (isXtreamConfigured && selectedSource == AnimeSource.EXPERIMENTAL) {
+                if (isXtreamVisible(context) && selectedSource == AnimeSource.EXPERIMENTAL) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Live", "Movies", "Series").forEach { tab ->
                             FilterChip(
@@ -426,6 +437,13 @@ fun DiscoverAnimeScreen(
                 }
             }
         }
+    }
+
+    if (showXtreamDialog) {
+        XtreamCredentialsDialog(
+            onDismiss = { showXtreamDialog = false },
+            onSaved = { viewModel.selectAnimeSource(AnimeSource.EXPERIMENTAL) },
+        )
     }
 
     activeVerifyUrl?.let { targetUrl ->
