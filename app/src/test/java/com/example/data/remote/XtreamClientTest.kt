@@ -60,15 +60,15 @@ class XtreamClientTest {
     }
 
     @Test
-    fun `series episodes become numbered slugs`() {
+    fun `series episodes use their own stream ids in slugs`() {
         val info = json.parseToJsonElement(
-            """{"episodes":{"1":[{"episode_num":1,"season":1,"title":"Pilot","container_extension":"mp4"},
-               {"episode_num":2,"season":1,"container_extension":"mkv"}]}}""",
+            """{"episodes":{"1":[{"id":612001,"episode_num":1,"season":1,"title":"Pilot","container_extension":"mp4"},
+               {"id":612002,"episode_num":2,"season":1,"container_extension":"mkv"}]}}""",
         ).jsonObject
         val episodes = client.parseSeriesEpisodes(info, "77")
         assertEquals(listOf(1, 2), episodes.map { it.episodeNumber })
         assertEquals(
-            listOf("xtream|series|77|1|1|mp4", "xtream|series|77|1|2|mkv"),
+            listOf("xtream|series|612001|mp4", "xtream|series|612002|mkv"),
             episodes.map { it.episodeSlug },
         )
         assertEquals("Pilot", episodes.first().title)
@@ -85,6 +85,13 @@ class XtreamClientTest {
     }
 
     @Test
+    fun `player series slug is split into series id and episode number`() {
+        assertEquals("2807" to 1, client.splitSeriesSlug("2807-1"))
+        assertEquals("2807" to null, client.splitSeriesSlug("2807-x"))
+        assertNull(client.splitSeriesSlug("2807"))
+    }
+
+    @Test
     fun `direct stream urls are built for live vod and series`() {
         val base = "http://provider.example:8080"
         assertEquals(
@@ -96,8 +103,8 @@ class XtreamClientTest {
             client.buildStreamUrl(base, "user", "pass", "xtream|vod|20|mkv"),
         )
         assertEquals(
-            "http://provider.example:8080/series/user/pass/77/1/2.mkv",
-            client.buildStreamUrl(base, "user", "pass", "xtream|series|77|1|2|mkv"),
+            "http://provider.example:8080/series/user/pass/612002.mkv",
+            client.buildStreamUrl(base, "user", "pass", "xtream|series|612002|mkv"),
         )
         assertEquals(
             "http://provider.example:8080/live/user/pass/203934.ts",
