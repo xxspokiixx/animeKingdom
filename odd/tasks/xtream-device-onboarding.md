@@ -22,6 +22,8 @@ T4 [S1,S2] route: inline | status: done | commit: 488decc | Build, tests, device
 
 L1. User asked how to promote the app with Experimental enabled to TV and phone; official v0.1.10 hides the chip because CI BuildConfig fields are empty. User chose in-app settings plus local ADB build, then chose a secret-free pre-release.
 
+L10. Delivery (2026-12-10): PR #8 merged; stable `v0.1.12` published, then manual dispatch published pre-release `v0.1.13-exp1` with six APKs (`isPrerelease: true`, API latest stays `v0.1.12`). The fix is in the new pre-release; older exp builds remain available but do not include it.
+
 L9. Device verification (2026-12-09, R52RC08JS2E): 66/66 tests, assembleDebug green. Movie detail opened a movie row and mpv logged `/movie/.../477479.mkv` with `video=playing`. After the series-slug fix, series detail opened S01E01 and mpv logged `/series/.../547728.mkv` with `video=playing`, no 404 and no "Unsupported Xtream episode". Live remains unchanged.
 
 L8. Second series cause: the phone player reconstructs the episode slug as `"<animeId>-<episodeNumber>"`, so series reached the client as `xtream|series|2807-1` instead of an episode slug. Added `splitSeriesSlug` and `resolveSeriesEpisode`, which queries `get_series_info` and maps the number to the real episode id at play time. Movie playback was confirmed in logcat (`/movie/.../477479.mkv`, video playing) before this follow-up.
