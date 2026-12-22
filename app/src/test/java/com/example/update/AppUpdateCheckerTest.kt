@@ -45,4 +45,13 @@ class AppUpdateCheckerTest {
     fun `selectAsset returns null when only debug APKs are present`() {
         assertNull(AppUpdateChecker.selectAsset(listOf(asset("KuroStream-0.1.12-debug.apk"))))
     }
+
+    @Test
+    fun `selectAsset ignores ABI-named debug APKs`() {
+        val chosen = AppUpdateChecker.selectAsset(listOf(
+            asset("KuroStream-0.1.12-app-arm64-v8a-debug.apk"),
+            asset("KuroStream-0.1.12-app-universal-release.apk"),
+        ))
+        assertEquals("KuroStream-0.1.12-app-universal-release.apk", chosen?.name)
+    }
 }
