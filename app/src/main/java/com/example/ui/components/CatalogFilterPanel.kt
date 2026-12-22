@@ -1,7 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AnimeFilterOption
 import com.example.ui.theme.AnimatedOverlay
 import com.example.ui.theme.KuroMotion
+import com.example.ui.theme.rememberReducedMotion
 
 private data class FilterGroup(
     val label: String,
@@ -208,7 +212,13 @@ fun TvCatalogFilterPanel(
                 )
             }
         }
-        AnimatedOverlay(visible = expanded) {
+        // Instant exit keeps collapsed TvPillButtons from holding D-pad focus.
+        val reducedMotion = rememberReducedMotion()
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(if (reducedMotion) 0 else KuroMotion.DurationMs)),
+            exit = fadeOut(tween(0)),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 groups.forEach { group ->
                     TvFilterGroup(group = group)

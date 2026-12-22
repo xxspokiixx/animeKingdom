@@ -6,8 +6,6 @@ import android.net.Uri
 import android.util.TypedValue
 import android.view.ViewGroup
 import kotlin.OptIn
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -458,13 +456,6 @@ fun TvAnimePlayerScreen(
     var filterConfig by remember { mutableStateOf(com.example.ui.player.Anime4KFilterConfig()) }
     var showOverlay by remember(episodeSlug) { mutableStateOf(true) }
     var backHintVisible by remember(episodeSlug) { mutableStateOf(false) }
-    val scrimAlpha = remember(episodeSlug) { Animatable(0f) }
-    LaunchedEffect(showOverlay) {
-        scrimAlpha.animateTo(
-            targetValue = if (showOverlay) 1f else 0f,
-            animationSpec = tween(KuroMotion.DurationMs),
-        )
-    }
     LaunchedEffect(backHintVisible) {
         if (backHintVisible) {
             delay(KuroMotion.HiddenHintMs)
@@ -812,19 +803,25 @@ fun TvAnimePlayerScreen(
             )
         }
 
-        if (showOverlay) {
+        AnimatedOverlay(
+            visible = showOverlay,
+            modifier = Modifier.fillMaxSize(),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                Color(0xCC0B0D12).copy(alpha = scrimAlpha.value),
-                                Color.Transparent,
-                                Color(0xE60B0D12).copy(alpha = scrimAlpha.value),
-                            )
+                            listOf(Color(0xCC0B0D12), Color.Transparent, Color(0xE60B0D12))
                         )
-                    )
+                    ),
+            )
+        }
+
+        if (showOverlay) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
                     .padding(28.dp),
             ) {
                 Column(
