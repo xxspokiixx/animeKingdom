@@ -55,6 +55,7 @@ import com.example.ui.screens.ManhwaDetailScreen
 import com.example.ui.screens.OfflineVaultScreen
 import com.example.ui.screens.SecuritySettingsScreen
 import com.example.ui.screens.WatchlistAndAlertsScreen
+import com.example.model.AnimeSource
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 import kotlinx.serialization.Serializable
@@ -284,6 +285,10 @@ fun KuroMainShell(
                             onBack = { navController.popBackStack() },
                             onPlayEpisode = { animeId, title, source, epNum, coverUrl ->
                                 navController.navigate(AnimePlayerRoute(animeId, title, source, epNum, coverUrl))
+                            },
+                            onTagSelected = { tag ->
+                                viewModel.filterAnimeByTag(AnimeSource.fromRaw(route.source), tag)
+                                navController.popBackStack()
                             },
                         )
                     }

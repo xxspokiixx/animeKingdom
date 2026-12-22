@@ -1,11 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.DropdownMenuItem
@@ -17,15 +18,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.AnimeFilterOption
+import com.example.ui.theme.AnimatedOverlay
+import com.example.ui.theme.KuroMotion
 
 private data class FilterGroup(
     val label: String,
@@ -50,6 +56,7 @@ fun CatalogFilterPanel(
     onGenreChange: (String) -> Unit,
     onStatusChange: (String) -> Unit,
     onSortChange: (String) -> Unit,
+    onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groups = listOf(
@@ -63,22 +70,38 @@ fun CatalogFilterPanel(
     var expanded by remember { mutableStateOf(false) }
     val activeCount = listOf(selectedCategory, selectedGenre, selectedStatus, selectedSort)
         .count { it.isNotBlank() }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(KuroMotion.DurationMs),
+        label = "filter_chevron",
+    )
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = expanded || activeCount > 0,
-            onClick = { expanded = !expanded },
-            label = { Text(if (activeCount > 0) "Filters ($activeCount)" else "Filters") },
-            leadingIcon = { Icon(Icons.Filled.FilterList, contentDescription = null) },
-            trailingIcon = {
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                )
-            },
-            modifier = Modifier.testTag("catalog_filters_toggle"),
-        )
-        if (expanded) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = expanded || activeCount > 0,
+                onClick = { expanded = !expanded },
+                label = { Text(if (activeCount > 0) "Filters ($activeCount)" else "Filters") },
+                leadingIcon = { Icon(Icons.Filled.FilterList, contentDescription = null) },
+                trailingIcon = {
+                    Icon(
+                        Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.rotate(chevronRotation),
+                    )
+                },
+                modifier = Modifier.testTag("catalog_filters_toggle"),
+            )
+            if (activeCount > 0) {
+                TextButton(
+                    onClick = onClearFilters,
+                    modifier = Modifier.testTag("catalog_filters_clear"),
+                ) {
+                    Text("Clear")
+                }
+            }
+        }
+        AnimatedOverlay(visible = expanded) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -153,6 +176,7 @@ fun TvCatalogFilterPanel(
     onGenreChange: (String) -> Unit,
     onStatusChange: (String) -> Unit,
     onSortChange: (String) -> Unit,
+    onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groups = listOf(
@@ -168,15 +192,27 @@ fun TvCatalogFilterPanel(
         .count { it.isNotBlank() }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        com.example.ui.tv.TvActionSurface(
-            label = if (activeCount > 0) "Filters ($activeCount)" else "Filters",
-            icon = Icons.Filled.FilterList,
-            onClick = { expanded = !expanded },
-            modifier = Modifier.testTag("tv_catalog_filters_toggle"),
-        )
-        if (expanded) {
-            groups.forEach { group ->
-                TvFilterGroup(group = group)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.example.ui.tv.TvActionSurface(
+                label = if (activeCount > 0) "Filters ($activeCount)" else "Filters",
+                icon = Icons.Filled.FilterList,
+                onClick = { expanded = !expanded },
+                modifier = Modifier.testTag("tv_catalog_filters_toggle"),
+            )
+            if (activeCount > 0) {
+                com.example.ui.tv.TvActionSurface(
+                    label = "Clear",
+                    icon = Icons.Filled.FilterList,
+                    onClick = onClearFilters,
+                    modifier = Modifier.testTag("tv_catalog_filters_clear"),
+                )
+            }
+        }
+        AnimatedOverlay(visible = expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groups.forEach { group ->
+                    TvFilterGroup(group = group)
+                }
             }
         }
     }

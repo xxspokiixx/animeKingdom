@@ -207,6 +207,7 @@ fun TvAnimeCatalogScreen(
                     onGenreChange = { viewModel.selectAnimeGenre(it) },
                     onStatusChange = { viewModel.selectAnimeStatus(it) },
                     onSortChange = { viewModel.selectAnimeSort(it) },
+                    onClearFilters = viewModel::clearAnimeFilters,
                 )
             }
         }
@@ -467,6 +468,7 @@ fun TvManhwaCatalogScreen(
                 onGenreChange = {},
                 onStatusChange = {},
                 onSortChange = {},
+                onClearFilters = viewModel::clearManhwaFilters,
             )
         }
 

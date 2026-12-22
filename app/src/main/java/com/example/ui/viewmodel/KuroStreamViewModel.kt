@@ -272,6 +272,18 @@ class KuroStreamViewModel(
         refreshAnimeFeed()
     }
 
+    fun filterAnimeByTag(source: AnimeSource, tag: String) {
+        _selectedAnimeSource.value = source
+        _selectedAnimeCategory.value = if (source == AnimeSource.EXPERIMENTAL) "Live" else ""
+        _selectedAnimeGenre.value = tag
+        _selectedAnimeStatus.value = ""
+        _selectedAnimeSort.value = ""
+        viewModelScope.launch {
+            _animeFilters.value = mediaRepo.loadAnimeFilters(source)
+        }
+        refreshAnimeFeed()
+    }
+
     fun selectManhwaSource(source: AnimeSource) {
         _selectedManhwaSource.value = source
         _selectedManhwaCategory.value = ""
@@ -284,6 +296,19 @@ class KuroStreamViewModel(
     fun selectManhwaCategory(slug: String) {
         if (_selectedManhwaCategory.value == slug) return
         _selectedManhwaCategory.value = slug
+        refreshManhwaFeed()
+    }
+
+    fun clearAnimeFilters() {
+        _selectedAnimeCategory.value = if (_selectedAnimeSource.value == AnimeSource.EXPERIMENTAL) "Live" else ""
+        _selectedAnimeGenre.value = ""
+        _selectedAnimeStatus.value = ""
+        _selectedAnimeSort.value = ""
+        refreshAnimeFeed()
+    }
+
+    fun clearManhwaFilters() {
+        _selectedManhwaCategory.value = ""
         refreshManhwaFeed()
     }
 

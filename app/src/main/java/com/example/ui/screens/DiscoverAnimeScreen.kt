@@ -314,6 +314,7 @@ fun DiscoverAnimeScreen(
                     onGenreChange = { viewModel.selectAnimeGenre(it) },
                     onStatusChange = { viewModel.selectAnimeStatus(it) },
                     onSortChange = { viewModel.selectAnimeSort(it) },
+                    onClearFilters = viewModel::clearAnimeFilters,
                 )
             }
         }

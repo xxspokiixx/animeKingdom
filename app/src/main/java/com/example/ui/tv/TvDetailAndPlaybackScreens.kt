@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.TypedValue
 import android.view.ViewGroup
 import kotlin.OptIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +104,9 @@ import com.example.model.WatchStatus
 import com.example.ui.player.PlayerFullscreenEffect
 import com.example.ui.player.SandboxedStreamWebView
 import com.example.ui.screens.ParentalPinDialog
+import com.example.ui.theme.AnimatedOverlay
 import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.KuroMotion
 import com.example.ui.theme.ElectricCrimson
 import com.example.ui.theme.ElevatedSlate
 import com.example.ui.theme.ErrorRose
@@ -143,12 +147,14 @@ fun TvAnimeDetailScreen(
     viewModel: KuroStreamViewModel,
     onBack: () -> Unit,
     onPlayEpisode: (animeId: String, title: String, source: String, episodeNum: Int, coverUrl: String) -> Unit,
+    onTagSelected: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val source = AnimeSource.fromRaw(sourceName)
     val detailState by viewModel.selectedAnimeDetail.collectAsStateWithLifecycle()
     var showPinDialog by remember { mutableStateOf(false) }
+    var selectedTag by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sourceName, slug) {
         viewModel.loadAnimeDetail(source, slug)
@@ -219,7 +225,15 @@ fun TvAnimeDetailScreen(
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             tags.forEach { tag ->
-                                                TvPillButton(label = tag, selected = false, onClick = {})
+                                                TvPillButton(
+                                                    label = tag,
+                                                    selected = selectedTag == tag,
+                                                    onClick = {
+                                                        selectedTag = tag
+                                                        onTagSelected(tag)
+                                                    },
+                                                    modifier = Modifier.testTag("tv_anime_detail_tag_$tag"),
+                                                )
                                             }
                                         }
                                     }
@@ -443,6 +457,20 @@ fun TvAnimePlayerScreen(
     var activeEngine by remember(episodeSlug) { mutableStateOf(com.example.ui.player.PlayerEngineMode.MPVRX) }
     var filterConfig by remember { mutableStateOf(com.example.ui.player.Anime4KFilterConfig()) }
     var showOverlay by remember(episodeSlug) { mutableStateOf(true) }
+    var backHintVisible by remember(episodeSlug) { mutableStateOf(false) }
+    val scrimAlpha = remember(episodeSlug) { Animatable(0f) }
+    LaunchedEffect(showOverlay) {
+        scrimAlpha.animateTo(
+            targetValue = if (showOverlay) 1f else 0f,
+            animationSpec = tween(KuroMotion.DurationMs),
+        )
+    }
+    LaunchedEffect(backHintVisible) {
+        if (backHintVisible) {
+            delay(KuroMotion.HiddenHintMs)
+            backHintVisible = false
+        }
+    }
     var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
     var exoIsPlaying by remember { mutableStateOf(true) }
     var exoPositionMs by remember { mutableLongStateOf(0L) }
@@ -657,12 +685,19 @@ fun TvAnimePlayerScreen(
                     when (event.key) {
                         Key.Back -> {
                             // First Back hides the controls; a second one leaves the episode.
-                            if (showOverlay) showOverlay = false else onBack()
+                            if (showOverlay) {
+                                showOverlay = false
+                                backHintVisible = true
+                            } else {
+                                backHintVisible = false
+                                onBack()
+                            }
                             true
                         }
                         Key.Menu -> {
                             if (showOverlay) {
                                 showOverlay = false
+                                backHintVisible = false
                                 true
                             } else false
                         }
@@ -766,6 +801,7 @@ fun TvAnimePlayerScreen(
                                 Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
                                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Menu -> {
                                     showOverlay = true
+                                    backHintVisible = false
                                     true
                                 }
                                 else -> false
@@ -782,7 +818,11 @@ fun TvAnimePlayerScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xCC0B0D12), Color.Transparent, Color(0xE60B0D12))
+                            listOf(
+                                Color(0xCC0B0D12).copy(alpha = scrimAlpha.value),
+                                Color.Transparent,
+                                Color(0xE60B0D12).copy(alpha = scrimAlpha.value),
+                            )
                         )
                     )
                     .padding(28.dp),
@@ -1026,6 +1066,22 @@ fun TvAnimePlayerScreen(
             }
         }
 
+        AnimatedOverlay(
+            visible = backHintVisible && !showOverlay,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(28.dp),
+        ) {
+            Text(
+                text = "Back again to exit",
+                style = MaterialTheme.typography.labelMedium,
+                color = InkWhite,
+                modifier = Modifier
+                    .background(Color(0xCC0B0D12), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .testTag("tv_player_back_hint"),
+            )
+        }
     }
 }
 

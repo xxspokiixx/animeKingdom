@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,12 +75,14 @@ fun AnimeDetailScreen(
     viewModel: KuroStreamViewModel,
     onBack: () -> Unit,
     onPlayEpisode: (animeId: String, title: String, source: String, episodeNum: Int, coverUrl: String) -> Unit,
+    onTagSelected: (String) -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val source = AnimeSource.fromRaw(sourceName)
     val detailState by viewModel.selectedAnimeDetail.collectAsStateWithLifecycle()
     val downloadedEpisodes by viewModel.downloadedEpisodes.collectAsStateWithLifecycle()
     var showPinDialog by remember { mutableStateOf(false) }
+    var selectedTag by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sourceName, slug) {
         viewModel.loadAnimeDetail(source, slug)
@@ -193,12 +198,22 @@ fun AnimeDetailScreen(
                                     val tags = (detail.tags + detail.genres).distinct().take(8)
                                     Text("Tags", style = MaterialTheme.typography.labelMedium)
                                     Spacer(Modifier.height(4.dp))
-                                    FlowRow(
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         tags.forEach { tag ->
-                                            AssistChip(onClick = {}, label = { Text(tag) })
+                                            FilterChip(
+                                                selected = selectedTag == tag,
+                                                onClick = {
+                                                    selectedTag = tag
+                                                    onTagSelected(tag)
+                                                },
+                                                label = { Text(tag) },
+                                                modifier = Modifier.testTag("anime_detail_tag_$tag"),
+                                            )
                                         }
                                     }
                                 }

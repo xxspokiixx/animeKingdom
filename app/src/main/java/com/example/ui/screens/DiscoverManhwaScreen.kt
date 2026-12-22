@@ -204,6 +204,7 @@ fun DiscoverManhwaScreen(
                     onGenreChange = {},
                     onStatusChange = {},
                     onSortChange = {},
+                    onClearFilters = viewModel::clearManhwaFilters,
                 )
             }
         }

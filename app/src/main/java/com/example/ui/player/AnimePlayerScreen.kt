@@ -105,6 +105,8 @@ import com.example.data.remote.StreamExtractor
 import com.example.model.AnimeSource
 import com.example.model.VideoServerOption
 import com.example.model.WatchStatus
+import com.example.ui.theme.AnimatedOverlay
+import com.example.ui.theme.KuroMotion
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.viewmodel.KuroStreamViewModel
 import com.example.ui.viewmodel.UiState
@@ -185,6 +187,14 @@ fun AnimePlayerScreen(
     var subtitleScale by remember(prefs.subtitleFontScale) { mutableFloatStateOf(prefs.subtitleFontScale.toFloat()) }
     var isFullscreen by remember(episodeSlug) { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
+    var backHintVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(backHintVisible) {
+        if (backHintVisible) {
+            delay(KuroMotion.HiddenHintMs)
+            backHintVisible = false
+        }
+    }
     val videoFocusRequester = remember { FocusRequester() }
 
     val watchlistDocId = remember(animeId, sourceName) {
@@ -508,7 +518,10 @@ fun AnimePlayerScreen(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { showControls = !showControls }
+                    ) {
+                        showControls = !showControls
+                        backHintVisible = false
+                    }
                     .focusRequester(videoFocusRequester)
                     .focusable()
                     .onPreviewKeyEvent { event ->
@@ -517,7 +530,9 @@ fun AnimePlayerScreen(
                         } else if (event.key == Key.Back) {
                             if (showControls) {
                                 showControls = false
+                                backHintVisible = true
                             } else {
+                                backHintVisible = false
                                 onBack()
                             }
                             true
@@ -666,13 +681,15 @@ fun AnimePlayerScreen(
                     }
                 }
 
-                if (showControls && !isFullscreen) {
+                AnimatedOverlay(
+                    visible = showControls && !isFullscreen,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                ) {
                     Button(
                         onClick = { isFullscreen = !isFullscreen },
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(12.dp)
-                            .testTag("player_fullscreen_toggle"),
+                        modifier = Modifier.testTag("player_fullscreen_toggle"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
                             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -680,6 +697,25 @@ fun AnimePlayerScreen(
                     ) {
                         Text("Fullscreen")
                     }
+                }
+                AnimatedOverlay(
+                    visible = backHintVisible && !showControls,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = "Press Back again to exit",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                RoundedCornerShape(8.dp),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("player_back_hint"),
+                    )
                 }
             }
 

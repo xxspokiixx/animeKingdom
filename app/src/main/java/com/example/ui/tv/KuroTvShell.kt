@@ -53,6 +53,7 @@ import com.example.navigation.ManhwaReaderRoute
 import com.example.navigation.OfflineRoute
 import com.example.navigation.SecurityRoute
 import com.example.navigation.WatchlistRoute
+import com.example.model.AnimeSource
 import com.example.ui.screens.BiometricLockScreen
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricCrimson
@@ -186,6 +187,10 @@ fun KuroTvShell(
                         onBack = { navController.popBackStack() },
                         onPlayEpisode = { animeId, title, source, epNum, coverUrl ->
                             navController.navigate(AnimePlayerRoute(animeId, title, source, epNum, coverUrl))
+                        },
+                        onTagSelected = { tag ->
+                            viewModel.filterAnimeByTag(AnimeSource.fromRaw(route.source), tag)
+                            navController.popBackStack()
                         },
                     )
                 }

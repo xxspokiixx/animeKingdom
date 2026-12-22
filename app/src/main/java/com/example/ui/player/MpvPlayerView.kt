@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.remote.HttpClientProvider
 import com.example.model.SubtitleTrack
+import com.example.ui.theme.AnimatedOverlay
 import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.delay
@@ -441,13 +442,15 @@ fun MpvVideoViewport(
         }
 
         // Top badge showing active mpvRx + Anime4K shader pipeline; hidden with the player controls
-        if (controlsVisible) {
+        AnimatedOverlay(
+            visible = controlsVisible,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(10.dp),
+        ) {
             Surface(
                 color = Color(0x990B0D12),
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp),
             ) {
                 val badge = if (filterConfig.mode == Anime4KMode.OFF) {
                     "mpvRx · Original"
@@ -463,7 +466,10 @@ fun MpvVideoViewport(
             }
         }
 
-        if (showTouchControls && controlsVisible) {
+        AnimatedOverlay(
+            visible = showTouchControls && controlsVisible,
+            modifier = Modifier.fillMaxSize(),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
