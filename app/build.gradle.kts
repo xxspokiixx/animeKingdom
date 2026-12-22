@@ -14,6 +14,12 @@ android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
+  val localProperties = Properties()
+  runCatching {
+    val localFile = rootProject.file("local.properties")
+    if (localFile.exists()) localFile.inputStream().use { localProperties.load(it) }
+  }
+
   defaultConfig {
     applicationId = "com.aistudio.kurostream.mwxkqt"
     minSdk = 24
@@ -23,13 +29,8 @@ android {
 
     // Xtream credentials are only read from the developer's local.properties; CI
     // builds get empty strings, so no secret is ever shipped in a public APK.
-    val xtreamProperties = Properties()
-    runCatching {
-        val localFile = rootProject.file("local.properties")
-        if (localFile.exists()) localFile.inputStream().use { xtreamProperties.load(it) }
-    }
     fun xtreamField(key: String): String {
-        val raw = xtreamProperties.getProperty(key).orEmpty().trim()
+        val raw = localProperties.getProperty(key).orEmpty().trim()
         return "\"${raw.replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
     buildConfigField("String", "XTREAM_URL", xtreamField("xtream.url"))
@@ -62,11 +63,15 @@ android {
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+      // Environment variables win in CI; local.properties lets local builds use the
+      // same release key so GitHub Release APKs remain update-compatible via OTA.
+      val keystorePath = System.getenv("KEYSTORE_PATH")
+        ?: localProperties.getProperty("signing.storeFile")
+        ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      storePassword = System.getenv("STORE_PASSWORD") ?: localProperties.getProperty("signing.storePassword")
+      keyAlias = System.getenv("KEY_ALIAS") ?: localProperties.getProperty("signing.keyAlias") ?: "upload"
+      keyPassword = System.getenv("KEY_PASSWORD") ?: localProperties.getProperty("signing.keyPassword")
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")

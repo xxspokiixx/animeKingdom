@@ -110,10 +110,14 @@ object AppUpdateChecker {
         }
     }
 
-    /** Prefer an ABI-specific APK for this device, then a universal APK, then nothing. */
+    /** Prefer a release-signed ABI APK for this device, then a release universal APK. */
     internal fun selectAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
+        // Debug APKs use a different signing key; installing one over a release build
+        // fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
         val apks = assets.filter {
-            it.name.endsWith(".apk", ignoreCase = true) && it.downloadUrl.isNotBlank()
+            it.name.endsWith(".apk", ignoreCase = true) &&
+                it.downloadUrl.isNotBlank() &&
+                !it.name.contains("debug", ignoreCase = true)
         }
         for (abi in Build.SUPPORTED_ABIS) {
             apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }

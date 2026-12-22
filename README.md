@@ -56,6 +56,27 @@ produce APKs). `.github/workflows/release.yml` computes the next version from th
 on a new GitHub Release. Required repository secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`,
 `KEY_PASSWORD` and `GOOGLE_SERVICES_BASE64`.
 
+### Local signing for update-compatible builds
+
+Android only allows an update when the new APK has the **same signing certificate** as the installed
+one; otherwise the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, including updates
+started from inside the app. CI signs releases with the keystore decoded from `KEYSTORE_BASE64`
+(alias `upload`, passwords in `STORE_PASSWORD` / `KEY_PASSWORD`). To build locally with that same
+key, decode the secret into a gitignored file and add the matching keys to `local.properties`:
+
+```properties
+signing.storeFile=release.jks
+signing.storePassword=...
+signing.keyAlias=upload
+signing.keyPassword=...
+```
+
+Environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) take
+precedence over `local.properties`, so the CI workflow is unchanged. Then build
+`./gradlew.bat :app:assembleRelease -PVERSION_CODE=39` and install with `adb install -r`; the
+result can be upgraded by future GitHub Release APKs and by the in-app updater. Never commit the
+keystore, its passwords, or `local.properties`.
+
 ## Ownership and code protection
 
 All source, assets and releases are **copyright (c) 2026 xxspokiixx — all rights reserved**
