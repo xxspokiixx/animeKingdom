@@ -1,0 +1,33 @@
+# KuroStream local signing alignment for in-app OTA updates
+
+Branch: `feat/ui-motion-refresh` · Strategy: `ask-on-risk` · Runner: `./gradlew :app:testDebugUnitTest`
+
+## Specs
+
+**S1 — Local signing aligned with CI releases**
+User request: "deja bien implementado todo lo de las firmas para poder hacer update desde la app en un futuro con los releases nuevos"; "la clave ya existe revisa en C:\Users\xxspokiixx\Documents\GitHub\animeKingdom o en el ultimo release en github".
+Acceptance: `app/build.gradle.kts` `signingConfigs.release` accepts the CI keystore and passwords from gitignored `local.properties` (`signing.storeFile`, `signing.storePassword`, `signing.keyAlias`, `signing.keyPassword`) while keeping env vars (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) authoritative for CI; no secret is committed; local `:app:assembleRelease` with that keystore is signature-compatible with GitHub Release APKs.
+
+**S2 — OTA must never pick a debug-signed APK**
+Acceptance: `AppUpdateChecker.selectAsset` excludes asset names containing `debug`, keeping ABI-specific release APK preference and universal fallback; one unit test pins the behavior.
+
+**S3 — Documentation**
+Acceptance: `README.md` explains the local signing keys, env precedence, and that mismatched signatures break in-app updates (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
+
+**S4 — Nvidia Shield verification (blocked pending input)**
+User request: "prueba en tv nvidia shield". Acceptance: connect to the user-specified Shield ADB endpoint (explicit authorization), install the release-signed build and verify the TV UI/motion changes. Blocked until the user provides the Shield ADB IP and the CI release keystore (not present locally or in the release APKs).
+
+## Tasks
+
+- T1 · S1 · inline · `app/build.gradle.kts` local.properties signing fallback — commit: 92d75e9
+- T2 · S2 · inline · `AppUpdateChecker.kt` debug-asset exclusion + Robolectric test — commit: 92d75e9
+- T3 · S3 · inline · `README.md` local signing docs — commit: 92d75e9
+- T4 · S4 · inline · Shield ADB test once IP + keystore are supplied — commit: pending
+
+## Log
+
+L1 (2026-12-22): "prueba en tv nvidia shield, pero deja bien implementado todo lo de las firmas para poder hacer update desde la app en un futuro con los releases nuevos"
+L2 (2026-12-22): user answered "Te paso la IP (Recommended)" for Shield access and "la clave ya existe revisa en C:\Users\xxspokiixx\Documents\GitHub\animeKingdom o en el ultimo release en github" for the signing key.
+L3 (2026-12-22): Verification — only `debug.keystore` (SHA256 FE:52:60:91:04:E8:11:3C:89:EE:1A:C0:76:01:A5:0B:5B:69:A6:89:D8:DE:BB:55:C6:08:56:C3:7C:63:45:C8) exists in the repo; `local.properties` has only `sdk.dir` and `xtream.*`; latest GitHub release `v0.1.12` contains six APKs and no keystore. A private signing key cannot be recovered from a signed APK, so the CI release key must come from GitHub secrets `KEYSTORE_BASE64` (plus `STORE_PASSWORD`, `KEY_PASSWORD`). `.gitignore` already ignores `*.jks`, `debug.keystore`, `local.properties`, `google-services.json`.
+
+L4 (2026-12-22): T1-T3 delivered in 92d75e9; `:app:testDebugUnitTest` PASS (69 tests, including 3 new `AppUpdateCheckerTest` cases pinning debug-APK exclusion and ABI/universal preference). S4 remains blocked: Shield ADB IP and CI release keystore not yet supplied.
