@@ -14,15 +14,15 @@ Acceptance: `AppUpdateChecker.selectAsset` excludes asset names containing `debu
 **S3 — Documentation**
 Acceptance: `README.md` explains the local signing keys, env precedence, and that mismatched signatures break in-app updates (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
 
-**S4 — Nvidia Shield verification (blocked pending input)**
-User request: "prueba en tv nvidia shield". Acceptance: connect to the user-specified Shield ADB endpoint (explicit authorization), install the release-signed build and verify the TV UI/motion changes. Blocked until the user provides the Shield ADB IP and the CI release keystore (not present locally or in the release APKs).
+**S4 — Nvidia Shield verification**
+User request: "prueba en tv nvidia shield". Acceptance: connect to the user-specified Shield ADB endpoint (explicit authorization), install the release-signed build and verify the TV UI/motion changes. Verified with CI release `v0.1.13` installed via in-app OTA over `0.1.12` on `192.168.100.30:5555`; no local private keystore required.
 
 ## Tasks
 
 - T1 · S1 · inline · `app/build.gradle.kts` local.properties signing fallback — commit: 92d75e9
 - T2 · S2 · inline · `AppUpdateChecker.kt` debug-asset exclusion + Robolectric test — commit: 92d75e9
 - T3 · S3 · inline · `README.md` local signing docs — commit: 92d75e9
-- T4 · S4 · inline · Shield ADB test once IP + keystore are supplied — commit: pending
+- T4 · S4 · inline · **completado** — CI signing guard in `release.yml` (pins cert SHA-256 `ad73c0eb…` on all release APKs), `v0.1.13` published from CI, in-app OTA `0.1.12 → 0.1.13` verified on Shield — commit: c8a6cbc
 
 ## Log
 
@@ -33,3 +33,5 @@ L3 (2026-12-22): Verification — only `debug.keystore` (SHA256 FE:52:60:91:04:E
 L4 (2026-12-22): T1-T3 delivered in 92d75e9; `:app:testDebugUnitTest` PASS (69 tests, including 3 new `AppUpdateCheckerTest` cases pinning debug-APK exclusion and ABI/universal preference). S4 remains blocked: Shield ADB IP and CI release keystore not yet supplied.
 
 L5 (2026-12-22): user supplied Shield ADB `192.168.100.30:5555` and stated no `release.jks` has ever existed locally. Verified `gh secret list --repo xxspokiixx/animeKingdom` shows `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (created 2026-12-08), which `release.yml:72-82` decodes to `app/release.jks` for CI releases. Shield (`SHIELD_Android_TV`, Android 11) connected, runs `0.1.12` (`versionCode=38`, signature `fc46862f`), TV shell launches normally; installing the local debug build fails `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Created `odd/handoff/shield-signing-and-ota.md` with branch/patch application steps, Option A (decode CI secret locally) and Option B (rotate key), plus a 4th OTA regression test for ABI-named debug APKs (`:app:testDebugUnitTest` PASS, 70 tests).
+
+L6 (2026-12-22): Closed S4 without needing the private keystore locally. Added `Verify OTA signing compatibility` step in `.github/workflows/release.yml` asserting every `artifacts/*-release.apk` has cert SHA-256 `ad73c0ebe4a44576e7ad69c96229e315ff421c839c0426ec51f0bdb684f95f70` (the cert of `0.1.12`), so CI can never publish an OTA-incompatible key. Pushed `feat/ui-motion-refresh` and fast-forward merged to `main` (`c8a6cbc`); `:app:testDebugUnitTest` PASS (70 tests). Release workflow run `51208528113` published `v0.1.13` (`versionCode=47`) with all five release APKs on `ad73c0eb…`. On Shield: update dialog offered `v0.1.13`, `AppUpdateChecker.selectAsset` downloaded `KuroStream-0.1.13-app-arm64-v8a-release.apk`, Android installer confirmed "Your existing data will not be lost", and install completed to `versionCode=47 / 0.1.13` with `signatures=[fc46862f]` and unchanged `PackageSignatures{41fb97d}` (data preserved). Relaunched TV shell successfully.
