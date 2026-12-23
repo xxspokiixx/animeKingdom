@@ -8,6 +8,7 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.util.TypedValue
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -145,6 +146,25 @@ internal fun PlayerFullscreenEffect(enabled: Boolean) {
                 activity.requestedOrientation = originalOrientation
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
             }
+        }
+    }
+}
+
+internal fun Activity.setPlayerKeepScreenOn(enabled: Boolean) {
+    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    if (enabled) window.addFlags(flag) else window.clearFlags(flag)
+}
+
+@Composable
+internal fun PlayerKeepScreenOnEffect() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>()
+            .firstOrNull()
+        activity?.setPlayerKeepScreenOn(true)
+        onDispose {
+            activity?.setPlayerKeepScreenOn(false)
         }
     }
 }
@@ -453,6 +473,7 @@ fun AnimePlayerScreen(
     }
 
     PlayerFullscreenEffect(isFullscreen)
+    PlayerKeepScreenOnEffect()
 
     Scaffold(
         topBar = {

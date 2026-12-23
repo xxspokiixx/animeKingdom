@@ -75,7 +75,9 @@ Environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASS
 precedence over `local.properties`, so the CI workflow is unchanged. Then build
 `./gradlew.bat :app:assembleRelease -PVERSION_CODE=39` and install with `adb install -r`; the
 result can be upgraded by future GitHub Release APKs and by the in-app updater. Never commit the
-keystore, its passwords, or `local.properties`.
+keystore, its passwords, or `local.properties`. The canonical certificate fingerprint
+(`ad73c0eb…`), local setup steps, and the release-signing guard are documented in
+[docs/release-signing.md](docs/release-signing.md).
 
 ## Ownership and code protection
 

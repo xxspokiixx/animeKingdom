@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -198,3 +199,56 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Pin the release certificate that installed apps and the in-app updater trust.
+// A different keystore would produce APKs that fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+tasks.register("verifyReleaseSigningCertificate") {
+  // Only plain values are captured so the task works with the configuration cache.
+  val expectedCert = "ad73c0ebe4a44576e7ad69c96229e315ff421c839c0426ec51f0bdb684f95f70"
+  val release = android.signingConfigs.getByName("release")
+  val storeFile = release.storeFile
+  val storePassword = release.storePassword
+  val keyAlias = release.keyAlias ?: "upload"
+  val keyPassword = release.keyPassword
+  doLast {
+    if (storeFile == null || !storeFile.isFile) {
+      error("Release keystore not found: ${storeFile?.absolutePath}; see docs/release-signing.md")
+    }
+    require(!storePassword.isNullOrBlank()) {
+      "Release store password is not configured; see docs/release-signing.md"
+    }
+    val keytool = File(
+      System.getProperty("java.home"),
+      "bin/keytool${if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""}"
+    )
+    val command = mutableListOf(
+      keytool.absolutePath, "-list", "-v",
+      "-keystore", storeFile.absolutePath,
+      "-alias", keyAlias,
+      "-storepass:env", "KS_STORE_PASS"
+    )
+    val process = ProcessBuilder(command).apply {
+      environment()["KS_STORE_PASS"] = storePassword
+      if (keyPassword != null) {
+        command += listOf("-keypass:env", "KS_KEY_PASS")
+        environment()["KS_KEY_PASS"] = keyPassword
+      }
+      redirectErrorStream(true)
+    }.start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    check(process.waitFor() == 0) { "keytool failed: $output" }
+    val cert = Regex("(?:SHA256|SHA-256):\\s*([0-9A-Fa-f:]{95})")
+      .find(output)?.groupValues?.get(1)
+      ?.replace(":", "")?.lowercase()
+    check(cert == expectedCert) {
+      "Release certificate $cert does not match $expectedCert; " +
+        "the in-app updater would fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE. " +
+        "See docs/release-signing.md"
+    }
+  }
+}
+
+tasks.matching {
+  (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package")) &&
+    it.name.endsWith("Release")
+}.configureEach { dependsOn("verifyReleaseSigningCertificate") }

@@ -658,6 +658,7 @@ fun TvAnimePlayerScreen(
     }
 
     PlayerFullscreenEffect(isFullscreen)
+    com.example.ui.player.PlayerKeepScreenOnEffect()
 
     LaunchedEffect(episodeSlug, showOverlay) {
         if (showOverlay) {
