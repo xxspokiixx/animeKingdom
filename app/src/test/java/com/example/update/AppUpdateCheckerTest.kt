@@ -2,13 +2,16 @@ package com.example.update
 
 import android.os.Build
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -53,5 +56,24 @@ class AppUpdateCheckerTest {
             asset("KuroStream-0.1.12-app-universal-release.apk"),
         ))
         assertEquals("KuroStream-0.1.12-app-universal-release.apk", chosen?.name)
+    }
+
+    @Test
+    fun `cleanupStaleApks removes APKs from cache and files including nested dirs`() {
+        val context = RuntimeEnvironment.getApplication()
+        val cacheApk = File(context.cacheDir, "kuro-update.apk")
+        val filesApk = File(context.filesDir, "old-release.apk")
+        val nestedDir = File(context.filesDir, "downloads/legacy").apply { mkdirs() }
+        val nestedApk = File(nestedDir, "KuroStream-0.1.13-release.apk")
+        val keep = File(context.filesDir, "profileInstalled")
+        listOf(cacheApk, filesApk, nestedApk, keep).forEach { it.writeText("data") }
+
+        val removed = AppUpdateChecker.cleanupStaleApks(context)
+
+        assertEquals(3, removed)
+        assertFalse(cacheApk.exists())
+        assertFalse(filesApk.exists())
+        assertFalse(nestedApk.exists())
+        assertTrue(keep.exists())
     }
 }

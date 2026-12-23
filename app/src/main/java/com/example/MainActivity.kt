@@ -77,7 +77,7 @@ fun AppContent() {
 
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) {
-        val info = AppUpdateChecker.checkOnce(BuildConfig.VERSION_NAME)
+        val info = AppUpdateChecker.checkOnce(context.applicationContext, BuildConfig.VERSION_NAME)
         if (info != null && !AppUpdateChecker.dismissedThisProcess) pendingUpdate = info
     }
 

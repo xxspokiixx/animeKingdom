@@ -57,10 +57,24 @@ object AppUpdateChecker {
     var dismissedThisProcess = false
     private var checkedThisProcess = false
 
-    suspend fun checkOnce(currentVersion: String): UpdateInfo? {
+    suspend fun checkOnce(context: Context, currentVersion: String): UpdateInfo? {
         if (checkedThisProcess) return null
         checkedThisProcess = true
-        return checkForUpdate(currentVersion)
+        return withContext(Dispatchers.IO) {
+            runCatching { cleanupStaleApks(context) }
+                .onFailure { Log.w(TAG, "Could not clean old APKs", it) }
+            checkForUpdate(currentVersion)
+        }
+    }
+
+    /** Deletes APKs left behind by past in-app updates in private cache and files dirs. */
+    internal fun cleanupStaleApks(context: Context): Int {
+        var removed = 0
+        for (dir in listOf(context.cacheDir, context.filesDir)) {
+            dir.walkTopDown().filter { it.isFile && it.name.endsWith(".apk", ignoreCase = true) }
+                .forEach { if (runCatching { it.delete() }.getOrDefault(false)) removed++ }
+        }
+        return removed
     }
 
     private suspend fun checkForUpdate(currentVersion: String): UpdateInfo? =
