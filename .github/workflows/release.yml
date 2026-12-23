@@ -148,6 +148,18 @@ jobs:
           done
           ls -lh artifacts
 
+      - name: Verify OTA signing compatibility
+        shell: bash
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          EXPECTED=ad73c0ebe4a44576e7ad69c96229e315ff421c839c0426ec51f0bdb684f95f70
+          for f in artifacts/*-release.apk; do
+            CERTS=$("$APKSIGNER" verify --print-certs "$f" 2>&1)
+            CERT=$(echo "$CERTS" | grep -i 'SHA-256 digest' | head -n 1 | awk '{print $NF}' | tr -d '\r')
+            echo "$f: $CERT"
+            [ "$CERT" = "$EXPECTED" ] || { echo "Release signing key changed: in-app OTA would fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE" >&2; exit 1; }
+          done
+
       - name: Create GitHub release
         shell: bash
         env:
