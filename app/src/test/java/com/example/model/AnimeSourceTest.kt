@@ -14,6 +14,7 @@ class AnimeSourceTest {
                 AnimeSource.MANHWAWEB,
                 AnimeSource.LECTORMANGAS,
                 AnimeSource.KYUDENZONE,
+                AnimeSource.MANGAKATANA,
             ),
             AnimeSource.manhwaSources,
         )
@@ -24,6 +25,7 @@ class AnimeSourceTest {
         assertEquals(AnimeSource.MANHWAWEB, AnimeSource.fromManhwaId("MANHWAWEB|abc|1"))
         assertEquals(AnimeSource.LECTORMANGAS, AnimeSource.fromManhwaId("LECTORMANGAS|abc|1"))
         assertEquals(AnimeSource.KYUDENZONE, AnimeSource.fromManhwaId("KYUDENZONE|abc|1"))
+        assertEquals(AnimeSource.MANGAKATANA, AnimeSource.fromManhwaId("MANGAKATANA|abc.123|c1"))
         assertEquals(AnimeSource.MANGADEX, AnimeSource.fromManhwaId("plain-mangadex-uuid"))
     }
 

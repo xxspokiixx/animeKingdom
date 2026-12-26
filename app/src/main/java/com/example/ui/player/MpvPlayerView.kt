@@ -69,6 +69,7 @@ data class MpvUiState(
 class MpvPlayerController(
     context: Context,
     private val onEngineError: (String) -> Unit,
+    private val onPlaybackEnded: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -144,6 +145,10 @@ class MpvPlayerController(
                 }
                 MPVLib.MpvEvent.MPV_EVENT_END_FILE -> {
                     val reason = runCatching { data.get("reason")?.asString() }.getOrNull()
+                    if (reason.equals("eof", ignoreCase = true)) {
+                        mainHandler.post { if (!released) onPlaybackEnded() }
+                        return
+                    }
                     val isExplicitStop = reason.equals("stop", ignoreCase = true) ||
                         reason.equals("quit", ignoreCase = true) ||
                         reason.equals("redirect", ignoreCase = true) ||

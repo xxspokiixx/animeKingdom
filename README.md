@@ -9,7 +9,7 @@ Dark-mode anime and manhwa hub for **Android and Android TV** (Jetpack Compose, 
 | Media | Sources |
 | --- | --- |
 | Anime | AnimeFLV · TioAnime · JKAnime |
-| Manhwa | MangaDex · ManhwaWeb · LectorMangas · Kyudenzone |
+| Manhwa | MangaDex · ManhwaWeb · LectorMangas · Kyudenzone · MangaKatana |
 
 - Server-side **pagination** ("Load more") on every catalog.
 - **Collapsible filter panel**: category, genre, status and sort as dropdowns (phone) or grouped pills (TV). Only the groups a source actually supports are shown.
@@ -21,6 +21,7 @@ Dark-mode anime and manhwa hub for **Android and Android TV** (Jetpack Compose, 
 - **Three engines**: `mpvRx` (libmpv), `ExoPlayer` (Media3) and `Web Embed` (sandboxed WebView), with automatic fallback.
 - **Anime4K GLSL filters** on mpvRx: 8 modes, 3 quality levels, darken/thin/deblur toggles, 23 bundled shaders.
 - **Fullscreen toggle** on all three engines, on phone and TV, restoring orientation and system bars on exit.
+- **Auto-play next episode** on mpvRx and ExoPlayer when an episode ends, plus an explicit **Play Next** control to skip credits on phone and TV.
 - Playback speed, subtitle language/size and embedded-caption styling.
 
 ### Reading

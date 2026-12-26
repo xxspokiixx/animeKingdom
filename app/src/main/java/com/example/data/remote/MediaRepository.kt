@@ -22,6 +22,7 @@ class MediaRepository(
     private val manhwaWebClient: ManhwaWebClient = ManhwaWebClient(),
     private val lectorMangasClient: LectorMangasClient = LectorMangasClient(),
     private val kyudenzoneClient: KyudenzoneClient = KyudenzoneClient(),
+    private val mangaKatanaClient: MangaKatanaClient = MangaKatanaClient(),
     private val xtreamClient: XtreamClient = XtreamClient(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -173,16 +174,17 @@ class MediaRepository(
             } else {
                 kyudenzoneClient.fetchCategory(category, page)
             }
+            AnimeSource.MANGAKATANA -> mangaKatanaClient.fetchCatalog(page, category)
             else -> mangaDexClient.fetchTrendingManhwa(allowMature)
         }
         return if (allowMature) items else items.filterNot { it.adultRated }
     }
 
     suspend fun loadManhwaSections(source: AnimeSource): List<Pair<String, String>> =
-        if (source == AnimeSource.KYUDENZONE) {
-            runCatching { kyudenzoneClient.fetchSections() }.getOrDefault(emptyList())
-        } else {
-            emptyList()
+        when (source) {
+            AnimeSource.KYUDENZONE -> runCatching { kyudenzoneClient.fetchSections() }.getOrDefault(emptyList())
+            AnimeSource.MANGAKATANA -> runCatching { mangaKatanaClient.fetchSections() }.getOrDefault(emptyList())
+            else -> emptyList()
         }
 
     private suspend fun searchManhwaCatalog(
@@ -194,6 +196,7 @@ class MediaRepository(
             AnimeSource.MANHWAWEB -> manhwaWebClient.search(query)
             AnimeSource.LECTORMANGAS -> lectorMangasClient.search(query)
             AnimeSource.KYUDENZONE -> kyudenzoneClient.search(query)
+            AnimeSource.MANGAKATANA -> mangaKatanaClient.search(query)
             else -> mangaDexClient.searchManhwa(query, allowMature)
         }
         return if (allowMature) items else items.filterNot { it.adultRated }
@@ -207,6 +210,7 @@ class MediaRepository(
                 AnimeSource.MANHWAWEB -> manhwaWebClient.fetchDetail(manhwaId)
                 AnimeSource.LECTORMANGAS -> lectorMangasClient.fetchDetail(manhwaId)
                 AnimeSource.KYUDENZONE -> kyudenzoneClient.fetchDetail(manhwaId)
+                AnimeSource.MANGAKATANA -> mangaKatanaClient.fetchDetail(manhwaId)
                 else -> mangaDexClient.fetchManhwaDetail(manhwaId)
             }
             cacheDao.putCached(
@@ -231,6 +235,7 @@ class MediaRepository(
                 AnimeSource.MANHWAWEB -> manhwaWebClient.fetchChapterPages(chapterId)
                 AnimeSource.LECTORMANGAS -> lectorMangasClient.fetchChapterPages(chapterId)
                 AnimeSource.KYUDENZONE -> kyudenzoneClient.fetchChapterPages(chapterId)
+                AnimeSource.MANGAKATANA -> mangaKatanaClient.fetchChapterPages(chapterId)
                 else -> mangaDexClient.fetchChapterPages(chapterId)
             }
         }

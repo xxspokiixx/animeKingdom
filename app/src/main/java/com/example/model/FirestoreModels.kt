@@ -24,6 +24,7 @@ enum class AnimeSource(val label: String, val baseUrl: String) {
     MANHWAWEB("ManhwaWeb", "https://manhwaweb.com"),
     LECTORMANGAS("LectorMangas", "https://lector-mangas.lat"),
     KYUDENZONE("Kyudenzone", "https://kyudenzone.com"),
+    MANGAKATANA("MangaKatana", "https://mangakatana.com"),
     EXPERIMENTAL("Experimental", ""),
     LOCAL("Offline Vault", "");
 
@@ -34,7 +35,7 @@ enum class AnimeSource(val label: String, val baseUrl: String) {
         fun fromManhwaId(raw: String): AnimeSource =
             entries.firstOrNull { raw.startsWith("${it.name}|") } ?: MANGADEX
 
-        val manhwaSources = listOf(MANGADEX, MANHWAWEB, LECTORMANGAS, KYUDENZONE)
+        val manhwaSources = listOf(MANGADEX, MANHWAWEB, LECTORMANGAS, KYUDENZONE, MANGAKATANA)
     }
 }
 
