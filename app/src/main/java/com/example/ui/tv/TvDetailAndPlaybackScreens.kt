@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +101,7 @@ import com.example.model.MediaType
 import com.example.model.ReaderDirection
 import com.example.model.VideoServerOption
 import com.example.model.WatchStatus
+import com.example.ui.player.NextEpisodeSupport
 import com.example.ui.player.PlayerFullscreenEffect
 import com.example.ui.player.SandboxedStreamWebView
 import com.example.ui.screens.ParentalPinDialog
@@ -433,6 +436,7 @@ fun TvAnimePlayerScreen(
     coverUrl: String,
     viewModel: KuroStreamViewModel,
     onBack: () -> Unit,
+    onPlayNextEpisode: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -447,6 +451,21 @@ fun TvAnimePlayerScreen(
     val localEpisode = remember(downloadedEpisodes, animeId, sourceName, episodeNumber) {
         downloadedEpisodes.firstOrNull {
             it.animeId == animeId && it.source == sourceName && it.episodeNumber == episodeNumber && it.status == "COMPLETED"
+        }
+    }
+
+    val animeDetailState by viewModel.selectedAnimeDetail.collectAsStateWithLifecycle()
+    val animeDetail = (animeDetailState as? UiState.Success)?.data
+        ?.takeIf { it.id == animeId && it.source == sourceName }
+    val nextEpisodeNumber = NextEpisodeSupport.nextEpisodeNumber(animeDetail, episodeNumber)
+    val playNext = rememberUpdatedState {
+        nextEpisodeNumber?.let(onPlayNextEpisode)
+    }
+
+    LaunchedEffect(animeId, sourceName) {
+        val loaded = (viewModel.selectedAnimeDetail.value as? UiState.Success)?.data
+        if (loaded?.id != animeId || loaded.source != sourceName) {
+            viewModel.loadAnimeDetail(source, animeId)
         }
     }
 
@@ -513,6 +532,7 @@ fun TvAnimePlayerScreen(
         com.example.ui.player.MpvPlayerController(
             context = context,
             onEngineError = { switchToFallbackServerOrEmbed(fromMpvError = true) },
+            onPlaybackEnded = { playNext.value() },
         )
     }
     val mpvUiState by mpvController.uiState.collectAsStateWithLifecycle()
@@ -538,6 +558,14 @@ fun TvAnimePlayerScreen(
 
     DisposableEffect(exoPlayer, servers, selectedServerIdx, activeEngine) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED &&
+                    activeEngine == com.example.ui.player.PlayerEngineMode.EXOPLAYER
+                ) {
+                    playNext.value()
+                }
+            }
+
             override fun onIsPlayingChanged(playing: Boolean) {
                 exoIsPlaying = playing
             }
@@ -690,6 +718,12 @@ fun TvAnimePlayerScreen(
                             if (showOverlay) {
                                 showOverlay = false
                                 backHintVisible = false
+                                true
+                            } else false
+                        }
+                        Key.MediaNext -> {
+                            if (nextEpisodeNumber != null) {
+                                playNext.value()
                                 true
                             } else false
                         }
@@ -873,6 +907,15 @@ fun TvAnimePlayerScreen(
                                         activeEngine = com.example.ui.player.PlayerEngineMode.WEB_EMBED
                                     }
                                 },
+                            )
+                        }
+                        if (nextEpisodeNumber != null) {
+                            TvActionSurface(
+                                label = strings.playNext,
+                                icon = Icons.Filled.SkipNext,
+                                accent = CyberCyan,
+                                onClick = { playNext.value() },
+                                modifier = Modifier.testTag("tv_player_play_next"),
                             )
                         }
                         if (!isFullscreen) {

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material.icons.filled.Tune
@@ -71,6 +72,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -180,6 +182,7 @@ fun AnimePlayerScreen(
     coverUrl: String,
     viewModel: KuroStreamViewModel,
     onBack: () -> Unit,
+    onPlayNextEpisode: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -221,6 +224,20 @@ fun AnimePlayerScreen(
         "ANIME_${sourceName}_$animeId".replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
     }
     val existingWatchItem = (watchlistState as? UiState.Success)?.data?.firstOrNull { it.id == watchlistDocId }
+    val animeDetailState by viewModel.selectedAnimeDetail.collectAsStateWithLifecycle()
+    val animeDetail = (animeDetailState as? UiState.Success)?.data
+        ?.takeIf { it.id == animeId && it.source == sourceName }
+    val nextEpisodeNumber = NextEpisodeSupport.nextEpisodeNumber(animeDetail, episodeNumber)
+    val playNext = rememberUpdatedState {
+        nextEpisodeNumber?.let(onPlayNextEpisode)
+    }
+
+    LaunchedEffect(animeId, sourceName) {
+        val loaded = (viewModel.selectedAnimeDetail.value as? UiState.Success)?.data
+        if (loaded?.id != animeId || loaded.source != sourceName) {
+            viewModel.loadAnimeDetail(source, animeId)
+        }
+    }
 
     LaunchedEffect(episodeSlug, source, localEpisode, isOffline) {
         selectedServerIdx = 0
@@ -264,6 +281,7 @@ fun AnimePlayerScreen(
         MpvPlayerController(
             context = context,
             onEngineError = { switchToFallbackServerOrEmbed(fromMpvError = true) },
+            onPlaybackEnded = { playNext.value() },
         )
     }
     val mpvUiState by mpvController.uiState.collectAsStateWithLifecycle()
@@ -286,6 +304,12 @@ fun AnimePlayerScreen(
     // Auto-fallback to next playable server or safe HTML WebView embed if ExoPlayer hits a stream error
     DisposableEffect(exoPlayer, servers, selectedServerIdx, activeEngine) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && activeEngine == PlayerEngineMode.EXOPLAYER) {
+                    playNext.value()
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 exoPlayer.stop()
                 exoPlayer.clearMediaItems()
@@ -557,6 +581,9 @@ fun AnimePlayerScreen(
                                 onBack()
                             }
                             true
+                        } else if (event.key == Key.MediaNext && nextEpisodeNumber != null) {
+                            playNext.value()
+                            true
                         } else if (activeEngine != PlayerEngineMode.WEB_EMBED) {
                             when (event.key) {
                                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> {
@@ -720,6 +747,25 @@ fun AnimePlayerScreen(
                     }
                 }
                 AnimatedOverlay(
+                    visible = showControls && nextEpisodeNumber != null,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp),
+                ) {
+                    Button(
+                        onClick = { playNext.value() },
+                        modifier = Modifier.testTag("player_play_next_overlay"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.playNext)
+                    }
+                }
+                AnimatedOverlay(
                     visible = backHintVisible && !showControls,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -747,6 +793,19 @@ fun AnimePlayerScreen(
                         .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (nextEpisodeNumber != null) {
+                    Button(
+                        onClick = { playNext.value() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("player_play_next_button"),
+                    ) {
+                        Icon(Icons.Filled.SkipNext, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${strings.playNext} · Ep. $nextEpisodeNumber")
+                    }
+                }
+
                 // Player Engine & Anime4K Quality Filters (mpvRx)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),

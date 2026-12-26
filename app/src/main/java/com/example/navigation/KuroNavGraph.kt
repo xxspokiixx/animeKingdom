@@ -313,6 +313,11 @@ fun KuroMainShell(
                             coverUrl = route.coverUrl,
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
+                            onPlayNextEpisode = { nextEpisode ->
+                                navController.navigate(route.copy(episodeNumber = nextEpisode)) {
+                                    popUpTo(route) { inclusive = true }
+                                }
+                            },
                         )
                     }
                     composable<ManhwaReaderRoute> { entry ->

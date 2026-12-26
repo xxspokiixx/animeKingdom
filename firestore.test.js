@@ -299,7 +299,7 @@ test("WatchlistItem: JKANIME source accepted", async () => {
 test("WatchlistItem: new manhwa sources accepted", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const created = new Date(Date.now() - 5000);
-  for (const source of ["MANHWAWEB", "LECTORMANGAS", "KYUDENZONE"]) {
+  for (const source of ["MANHWAWEB", "LECTORMANGAS", "KYUDENZONE", "MANGAKATANA"]) {
     await assertSucceeds(
       aliceDb.collection("users").doc(ALICE_UID).collection("watchlist").doc(`MANHWA_${source}_sample`).set({
         userId: ALICE_UID,
